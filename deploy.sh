@@ -1,148 +1,135 @@
 #!/usr/bin/env bash
 # =============================================================================
-# MedReader Agent — One-shot deployment script for a fresh Linux server.
+# MedReader Agent — One-shot deployment from GitHub
 # =============================================================================
-# Run ON YOUR SERVER (not your local machine) as root or sudo user:
+# Run ON YOUR SERVER as root or sudo user:
 #
-#   curl -fsSL <your-repo-url>/deploy.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Cymene1205/Medreader/main/deploy.sh | sudo bash
+#
 #   — or, if you've cloned the repo onto the server —
-#   cd /opt/medreader && bash deploy.sh
+#   git clone https://github.com/Cymene1205/Medreader.git /opt/medreader
+#   cd /opt/medreader && sudo bash deploy.sh
 #
 # What this script does:
 #   1. Installs Docker + Docker Compose if missing
-#   2. Syncs the latest code (if you cloned the repo) via git pull
-#   3. Migrates your existing SQLite DB + uploads to ./data and ./uploads
-#   4. Builds the Docker image and starts the container
-#   5. Prints the URL to access the app
+#   2. Clones (or git pulls) the latest code from GitHub
+#   3. Generates .env.production (random NEXTAUTH_SECRET + server IP)
+#   4. Migrates existing SQLite DB + uploads (if found)
+#   5. docker compose up -d --build
+#   6. Waits for health check, prints the URL
 #
-# After the first run, subsequent `bash deploy.sh` calls will just
-# git-pull + rebuild + restart.
+# After the first run, re-running this script just git-pulls + rebuilds.
+# Data in /opt/medreader/data and /opt/medreader/uploads is preserved.
 # =============================================================================
 
 set -euo pipefail
 
 # --- Config -----------------------------------------------------------------
 APP_DIR="${APP_DIR:-/opt/medreader}"
+REPO_URL="${REPO_URL:-https://github.com/Cymene1205/Medreader.git}"
+BRANCH="${BRANCH:-main}"
 SERVER_IP="${SERVER_IP:-47.253.133.131}"
 PORT="${PORT:-3000}"
 
-# Colors for pretty output.
+# Colors
 RED=$'\033[0;31m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[1;33m'; BLUE=$'\033[0;34m'; NC=$'\033[0m'
 log()  { echo "${GREEN}[deploy]${NC} $*"; }
 warn() { echo "${YELLOW}[warn]${NC}  $*"; }
 err()  { echo "${RED}[err]${NC}   $*" >&2; }
 step() { echo "${BLUE}[step]${NC} $*"; }
 
-# --- 0. Pre-flight checks ---------------------------------------------------
-step "0/5  Pre-flight checks"
-if [[ $EUID -eq 0 ]]; then
-  warn "running as root — okay, but consider running as a non-root sudo user"
-elif ! sudo -n true 2>/dev/null; then
-  err "this script needs sudo for Docker installation; please run as a sudo user"
+# --- Pre-flight -------------------------------------------------------------
+if [[ $EUID -ne 0 ]] && ! sudo -n true 2>/dev/null; then
+  err "needs root or passwordless sudo — re-run as:  sudo bash $0"
   exit 1
 fi
+SUDO=""
+[[ $EUID -ne 0 ]] && SUDO="sudo"
 
-# --- 1. Install Docker if missing -------------------------------------------
-step "1/5  Ensure Docker is installed"
+# --- 1. Docker --------------------------------------------------------------
+step "1/6  Ensure Docker is installed"
 if ! command -v docker >/dev/null 2>&1; then
   log "Docker not found — installing via get.docker.com"
-  curl -fsSL https://get.docker.com | sudo sh
-  sudo systemctl enable --now docker
-  sudo usermod -aG docker "${USER:-$(whoami)}" || true
-  warn "added you to the docker group; you may need to log out + back in for it to take effect"
+  curl -fsSL https://get.docker.com | ${SUDO} sh
+  ${SUDO} systemctl enable --now docker
+  ${SUDO} usermod -aG docker "${USER:-$(whoami)}" || true
+  warn "added you to docker group; may need to log out + back in"
 else
   log "Docker $(docker --version | awk '{print $3}' | tr -d ',') already installed"
 fi
-
 if ! docker compose version >/dev/null 2>&1; then
-  err "docker compose plugin missing — install it manually:"
+  err "docker compose plugin missing — install manually:"
   err "  sudo apt-get update && sudo apt-get install docker-compose-plugin"
   exit 1
 fi
 
-# --- 2. Get the code onto the server ----------------------------------------
-step "2/5  Sync code to ${APP_DIR}"
+# --- 2. Clone / pull from GitHub --------------------------------------------
+step "2/6  Sync code to ${APP_DIR}"
 if [[ -d "${APP_DIR}/.git" ]]; then
-  log "existing repo at ${APP_DIR} — pulling latest"
+  log "existing repo — pulling latest from ${BRANCH}"
   cd "${APP_DIR}"
-  git pull --rebase --autostash || {
-    warn "git pull had conflicts — leaving them for you to resolve manually"
-    git status
-    exit 1
-  }
+  ${SUDO} git fetch --prune origin 2>&1 | tail -3
+  ${SUDO} git reset --hard "origin/${BRANCH}" 2>&1 | tail -3
+  ${SUDO} chown -R "$(whoami)" . 2>/dev/null || true
 else
-  warn "no repo found at ${APP_DIR}"
-  read -r -p "Clone URL for the medreader repo (or press Enter to skip and use rsync/scp instead): " REPO_URL
-  if [[ -n "${REPO_URL}" ]]; then
-    sudo mkdir -p "${APP_DIR}"
-    sudo chown "$(whoami)" "${APP_DIR}"
-    git clone "${REPO_URL}" "${APP_DIR}"
-    cd "${APP_DIR}"
-  else
-    err "no repo to clone — please rsync/scp your local code to ${APP_DIR} and re-run this script"
-    exit 1
-  fi
+  log "no repo at ${APP_DIR} — cloning from GitHub"
+  ${SUDO} mkdir -p "${APP_DIR}"
+  ${SUDO} chown "$(whoami)" "${APP_DIR}"
+  git clone --depth 1 --branch "${BRANCH}" "${REPO_URL}" "${APP_DIR}"
+  cd "${APP_DIR}"
 fi
+log "current commit: $(git rev-parse --short HEAD) — $(git log -1 --format='%s')"
 
-# --- 3. Prepare env file ----------------------------------------------------
-step "3/5  Prepare .env.production"
+# --- 3. .env.production -----------------------------------------------------
+step "3/6  Prepare .env.production"
 if [[ ! -f .env.production ]]; then
-  log "no .env.production found — creating one from template"
+  log "no .env.production found — creating from template"
   cp .env.production.example .env.production
-  # Generate a random NEXTAUTH_SECRET
   SECRET="$(openssl rand -base64 32)"
-  # Use sed to replace the placeholder. Some seds don't support -i without
-  # a backup file on macOS, so we use a portable form.
-  sed -i.bak "s|NEXTAUTH_SECRET=PLEASE_REPLACE_WITH_RANDOM_32_BYTES|NEXTAUTH_SECRET=${SECRET}|" .env.production && rm -f .env.production.bak
-  # Set NEXTAUTH_URL to this server's IP
-  sed -i.bak "s|NEXTAUTH_URL=http://.*|NEXTAUTH_URL=http://${SERVER_IP}:${PORT}|" .env.production && rm -f .env.production.bak
-  warn "Edit .env.production to add your DEEPSEEK_API_KEY / MINERU_API_TOKEN if you don't want to rely on the hardcoded defaults."
+  sed -i "s|NEXTAUTH_SECRET=PLEASE_REPLACE_WITH_RANDOM_32_BYTES|NEXTAUTH_SECRET=${SECRET}|" .env.production
+  sed -i "s|NEXTAUTH_URL=http://.*|NEXTAUTH_URL=http://${SERVER_IP}:${PORT}|" .env.production
+  warn "edit .env.production to add DEEPSEEK_API_KEY / MINERU_API_TOKEN if needed"
+  warn "  vi ${APP_DIR}/.env.production"
 else
-  log ".env.production already exists — leaving it as-is"
+  log ".env.production already exists — leaving it"
 fi
 
 # --- 4. Migrate existing data -----------------------------------------------
-step "4/5  Migrate existing SQLite DB + uploads"
+step "4/6  Ensure data + uploads dirs exist"
 mkdir -p data uploads
 
-# If there's an existing db/ dir from the dev environment (file-based SQLite
-# at db/custom.db), copy it into ./data so Docker picks it up.
-if [[ -f db/custom.db ]]; then
-  log "copying db/custom.db → data/custom.db (preserves existing users + papers)"
+# If there's a dev-mode db/ dir (file-based SQLite at db/custom.db), copy it in.
+# Skipped if data/custom.db already exists (don't overwrite prod data).
+if [[ -f db/custom.db && ! -f data/custom.db ]]; then
+  log "copying db/custom.db → data/custom.db (preserves dev users + papers)"
   cp db/custom.db data/custom.db
-  # SQLite journal files, if present.
   [[ -f db/custom.db-journal ]] && cp db/custom.db-journal data/ || true
   [[ -f db/custom.db-wal ]]     && cp db/custom.db-wal     data/ || true
   [[ -f db/custom.db-shm ]]     && cp db/custom.db-shm     data/ || true
 else
-  log "no existing db/custom.db — starting with a fresh database"
-fi
-
-# Same for uploads/.
-if [[ -d uploads ]] && [[ -n "$(ls -A uploads 2>/dev/null)" ]]; then
-  log "uploads/ already has files — leaving them in place"
-else
-  log "uploads/ is empty — new users will start fresh"
+  log "no migration needed — data/ already has custom.db or no dev db to import"
 fi
 
 # --- 5. Build + start -------------------------------------------------------
-step "5/5  Build image and start container"
-log "running: docker compose up -d --build  (this takes 2-5 minutes on first run)"
+step "5/6  docker compose up -d --build  (2-5 min on first run)"
 docker compose up -d --build
 
-# Wait for the container to be healthy.
-log "waiting for the container to become healthy..."
-for i in $(seq 1 30); do
+# --- 6. Health check --------------------------------------------------------
+step "6/6  Wait for health check"
+log "waiting for container to become healthy..."
+HEALTHY=0
+for i in $(seq 1 40); do
   STATUS="$(docker inspect --format='{{.State.Health.Status}}' medreader 2>/dev/null || echo "none")"
   case "${STATUS}" in
     healthy)
       echo
-      log "✅ Container is healthy"
+      log "container is healthy"
+      HEALTHY=1
       break
       ;;
     unhealthy)
-      err "container became unhealthy — showing recent logs:"
-      docker compose logs --tail=50 medreader
+      err "container became unhealthy — recent logs:"
+      docker compose logs --tail=80 medreader
       exit 1
       ;;
     *)
@@ -152,10 +139,16 @@ for i in $(seq 1 30); do
   esac
 done
 
+if [[ "${HEALTHY}" -ne 1 ]]; then
+  warn "health check timed out — container may still be starting"
+  warn "check logs:  docker compose logs -f medreader"
+fi
+
 echo
 log "============================================================"
 log "  MedReader Agent is running"
 log "  →  http://${SERVER_IP}:${PORT}"
+log "  commit: $(git rev-parse --short HEAD)"
 log "============================================================"
 echo
 log "Useful commands:"
@@ -163,4 +156,7 @@ echo "  cd ${APP_DIR}"
 echo "  docker compose logs -f         # follow logs"
 echo "  docker compose restart         # restart after env change"
 echo "  docker compose down            # stop"
-echo "  docker compose up -d --build   # rebuild after git pull"
+echo "  sudo bash deploy.sh            # pull + rebuild (re-run this script)"
+echo
+log "If port 3000 is unreachable, open it in Alibaba Cloud security group:"
+echo "  protocol: TCP   port: 3000/3000   source: 0.0.0.0/0"
