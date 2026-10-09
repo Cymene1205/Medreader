@@ -44,13 +44,13 @@ if [ ! -f "$ENV_FILE" ]; then
 fi
 
 # Zhipu GLM-4V key provided by user
-ZHIPU_KEY="***REMOVED***"
+ZHIPU_KEY="${VISION_API_KEY:-}"
 
 # DeepSeek chat LLM key provided by user
-DEEPSEEK_KEY="***REMOVED***"
+DEEPSEEK_KEY="${DEEPSEEK_API_KEY:-}"
 
 # MinerU PDF parsing API token provided by user
-MINERU_TOKEN="***REMOVED***"
+MINERU_TOKEN="${MINERU_API_TOKEN:-}"
 
 # Helper: ensure a key exists in .env.production with a specific value
 ensure_var() {
