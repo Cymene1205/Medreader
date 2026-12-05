@@ -11,6 +11,8 @@
 
 **仓库**：[github.com/Cymene1205/Medreader](https://github.com/Cymene1205/Medreader) · **版本**：v0.3.4 · **协议**：MIT
 
+**第一次安装？** 看 [macOS 快速开始](docs/QUICKSTART.zh-CN.md)：从下载、注册到配置 API，约 10 分钟；也可以直接让 AI Agent 按文档里的提示词帮你装。
+
 macOS 上克隆仓库后运行 `npm run setup:local`，安装脚本会创建桌面文献目录和启动快捷方式。详见 [本地安装](LOCAL_DEPLOY.md#macos-本地运行)。
 
 ---
