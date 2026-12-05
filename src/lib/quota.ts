@@ -4,6 +4,7 @@
  */
 
 import { db } from "./db";
+import type { Prisma } from "@prisma/client";
 
 // Per-user-per-day caps
 // Admins bypass these limits entirely (see roleBypassesQuota).
@@ -63,7 +64,8 @@ export async function checkAndIncrement(
   action: QuotaAction,
   userId: string | null,
   req?: Request,
-  userRole?: string | null
+  userRole?: string | null,
+  client: Pick<Prisma.TransactionClient, "dailyQuota"> = db,
 ): Promise<{ ok: boolean; count: number; limit: number }> {
   // Admin bypass — never increment, never block.
   if (roleBypassesQuota(userRole)) {
@@ -75,7 +77,7 @@ export async function checkAndIncrement(
   const key = userId || ipHash(req) || "anonymous";
 
   // Upsert counter atomically.
-  const row = await db.dailyQuota.upsert({
+  const row = await client.dailyQuota.upsert({
     where: {
       userId_action_day: { userId: key, action, day },
     },

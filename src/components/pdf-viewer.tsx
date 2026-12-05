@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
   FileText,
   Loader2,
@@ -10,8 +10,12 @@ import {
   ChevronRight,
   MousePointer2,
   Square,
+  MessageSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PdfAnnotationControls } from "@/components/pdf-annotation-controls";
+import { pdfTextSelection } from "@/components/pdf-text-selection";
+import type { AnnotationInput, AnnotationRect, PdfAnnotation } from "@/lib/pdf-annotations";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -19,6 +23,11 @@ type Props = {
   fileName?: string;
   onTextSelect?: (text: string) => void;
   onImageSelect?: (imageBase64: string) => void;
+  annotations: PdfAnnotation[];
+  annotationsReady: boolean;
+  saveAnnotation: (input: AnnotationInput, id?: string) => Promise<void>;
+  removeAnnotation: (id: string) => Promise<void>;
+  annotationTarget: { id: string; nonce: number } | null;
   /** keyword to highlight & scroll to (from outline click) */
   highlightToken?: { quote: string; keywords: string[]; nonce: number } | null;
   /** Direct page jump — when this changes (via nonce), scroll the PDF to
@@ -33,16 +42,38 @@ type PageInfo = {
   textItems: { str: string; transform: number[]; width: number; height: number }[];
 };
 
+type AnnotationPopover = {
+  key: number;
+  quote: string;
+  rectangles: AnnotationRect[];
+  existing?: PdfAnnotation;
+  anchor: { left: number; top: number; bottom: number; viewerWidth: number; viewerHeight: number };
+};
+
+function annotationStyle(rect: AnnotationRect) {
+  return { left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.width * 100}%`, height: `${rect.height * 100}%` };
+}
+
 export default function PdfViewer({
   fileData,
   fileName,
   onTextSelect,
   onImageSelect,
+  annotations,
+  annotationsReady,
+  saveAnnotation,
+  removeAnnotation,
+  annotationTarget,
   highlightToken,
   jumpToPage,
 }: Props) {
+  const viewerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const pagesRef = useRef<HTMLDivElement[]>([]);
+  const renderQueue = useRef(Promise.resolve());
+  const popoverSequence = useRef(0);
+  const [popover, setPopover] = useState<AnnotationPopover | null>(null);
+  const [selectionError, setSelectionError] = useState("");
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const [numPages, setNumPages] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -52,6 +83,17 @@ export default function PdfViewer({
   const [error, setError] = useState<string | null>(null);
   const [libReady, setLibReady] = useState(false);
   const pdfjsLibRef = useRef<any>(null);
+  const annotationsByPage = useMemo(() => {
+    const grouped = new Map<number, { annotation: PdfAnnotation; rect: AnnotationRect; index: number }[]>();
+    for (const annotation of annotations) {
+      annotation.rectangles.forEach((rect, index) => {
+        let regions = grouped.get(rect.page);
+        if (!regions) grouped.set(rect.page, regions = []);
+        regions.push({ annotation, rect, index });
+      });
+    }
+    return grouped;
+  }, [annotations]);
 
   // Load pdfjs-dist dynamically (client-only)
   useEffect(() => {
@@ -213,14 +255,16 @@ export default function PdfViewer({
     if (!pdfDoc) return;
     let cancelled = false;
 
-    (async () => {
+    renderQueue.current = renderQueue.current.then(async () => {
       for (let i = 1; i <= pdfDoc.numPages; i++) {
         if (cancelled) return;
         const pageDiv = pagesRef.current[i - 1];
         if (!pageDiv) continue;
         await renderPage(pdfDoc, i, pageDiv, scale, pdfjsLibRef.current, mode);
       }
-    })();
+    }).catch((error) => {
+      if (!cancelled) setError(error instanceof Error ? error.message : "PDF 渲染失败");
+    });
 
     return () => {
       cancelled = true;
@@ -302,24 +346,60 @@ export default function PdfViewer({
     }
   }, [jumpToPage, pages]);
 
-  // Text selection listener
   useEffect(() => {
-    if (mode !== "text") return;
-    const handler = () => {
-      const sel = window.getSelection();
-      if (sel && sel.toString().trim().length > 0) {
-        onTextSelect?.(sel.toString().trim());
-      }
-    };
-    document.addEventListener("mouseup", handler);
-    return () => document.removeEventListener("mouseup", handler);
-  }, [mode, onTextSelect]);
+    if (!annotationTarget || !pdfDoc || !annotations.length) return;
+    let cancelled = false;
+    void renderQueue.current.then(() => {
+      if (cancelled) return;
+      containerRef.current?.querySelector(`[data-annotation="${CSS.escape(annotationTarget.id)}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    });
+    return () => { cancelled = true; };
+  }, [annotationTarget, annotations, pdfDoc]);
 
-  const zoomIn = () => setScale((s) => Math.min(s + 0.2, 3));
-  const zoomOut = () => setScale((s) => Math.max(s - 0.2, 0.5));
+  function showPopover(quote: string, rectangles: AnnotationRect[], rect: DOMRect, existing?: PdfAnnotation) {
+    const bounds = viewerRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    setPopover({
+      key: ++popoverSequence.current,
+      quote,
+      rectangles,
+      existing,
+      anchor: {
+        left: rect.left - bounds.left, top: rect.top - bounds.top, bottom: rect.bottom - bounds.top,
+        viewerWidth: bounds.width, viewerHeight: bounds.height,
+      },
+    });
+  }
+
+  function captureSelection() {
+    if (mode !== "text" || !containerRef.current) return;
+    setSelectionError("");
+    try {
+      const selection = pdfTextSelection(containerRef.current);
+      if (selection) showPopover(selection.quote, selection.rectangles, selection.anchor);
+      else setPopover(null);
+    } catch (error) {
+      setPopover(null);
+      setSelectionError(error instanceof Error ? error.message : "无法定位所选文字");
+    }
+  }
+
+  function switchMode(next: "text" | "image") {
+    setMode(next);
+    setPopover(null);
+    setSelectionError("");
+    window.getSelection()?.removeAllRanges();
+  }
+
+  const changeScale = (delta: number) => {
+    setPopover(null);
+    window.getSelection()?.removeAllRanges();
+    setScale((value) => Math.max(0.5, Math.min(value + delta, 3)));
+  };
 
   return (
-    <div className="flex flex-col h-full bg-muted/20">
+    <div ref={viewerRef} className="relative flex h-full flex-col bg-muted/20">
       {/* Toolbar */}
       <div className="flex items-center gap-1 px-3 py-2 border-b bg-background/80 backdrop-blur-sm">
         <span className="text-xs text-muted-foreground mr-2 max-w-[200px] truncate" title={fileName}>
@@ -330,7 +410,7 @@ export default function PdfViewer({
           variant={mode === "text" ? "default" : "ghost"}
           size="sm"
           className="h-7 gap-1 text-xs"
-          onClick={() => setMode("text")}
+          onClick={() => switchMode("text")}
           title="文本选择模式"
         >
           <MousePointer2 className="h-3.5 w-3.5" />
@@ -340,20 +420,20 @@ export default function PdfViewer({
           variant={mode === "image" ? "default" : "ghost"}
           size="sm"
           className="h-7 gap-1 text-xs"
-          onClick={() => setMode("image")}
+          onClick={() => switchMode("image")}
           title="图片框选模式：在 PDF 上左键拖拽选择图片区域"
         >
           <Square className="h-3.5 w-3.5" />
           框选
         </Button>
         <div className="w-px h-5 bg-border mx-1" />
-        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={zoomOut}>
+        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" aria-label="缩小 PDF" onClick={() => changeScale(-0.2)}>
           <ZoomOut className="h-3.5 w-3.5" />
         </Button>
         <span className="text-xs text-muted-foreground w-10 text-center">
           {Math.round(scale * 100)}%
         </span>
-        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={zoomIn}>
+        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" aria-label="放大 PDF" onClick={() => changeScale(0.2)}>
           <ZoomIn className="h-3.5 w-3.5" />
         </Button>
       </div>
@@ -368,7 +448,12 @@ export default function PdfViewer({
       {/* PDF area */}
       <div
         ref={containerRef}
-        className="flex-1 overflow-auto p-4 flex flex-col items-center gap-4"
+        className="flex-1 overflow-auto p-4 flex flex-col items-start gap-4"
+        onPointerUp={(event) => { if (event.button === 0) captureSelection(); }}
+        onKeyUp={(event) => {
+          if (event.key === "Escape") setPopover(null);
+          if (event.shiftKey && event.key.startsWith("Arrow")) captureSelection();
+        }}
       >
         {!fileData && (
           <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground gap-2 py-20">
@@ -382,7 +467,7 @@ export default function PdfViewer({
         {loading && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground py-12">
             <Loader2 className="h-4 w-4 animate-spin" />
-            正在解析 PDF…
+            正在渲染 PDF…
           </div>
         )}
         {error && (
@@ -410,11 +495,44 @@ export default function PdfViewer({
                 if (el) pagesRef.current[i] = el;
               }}
               data-page={i + 1}
-              className="pdf-page relative bg-white shadow-md"
-              style={{ border: "1px solid rgba(0,0,0,0.06)" }}
+              className="pdf-page relative mx-auto shrink-0 bg-white shadow-md"
+              onClick={(event) => {
+                if (mode !== "text" || window.getSelection()?.isCollapsed === false) return;
+                const bounds = event.currentTarget.getBoundingClientRect();
+                const x = (event.clientX - bounds.left) / bounds.width;
+                const y = (event.clientY - bounds.top) / bounds.height;
+                const region = annotationsByPage.get(i + 1)?.find(({ rect }) => (
+                  x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height
+                ));
+                if (region) {
+                  const { annotation, rect } = region;
+                  const anchor = new DOMRect(bounds.left + rect.x * bounds.width, bounds.top + rect.y * bounds.height, rect.width * bounds.width, rect.height * bounds.height);
+                  showPopover(annotation.quote, annotation.rectangles, anchor, annotation);
+                }
+              }}
             >
               <canvas className="block" />
+              <div className="pointer-events-none absolute inset-0 mix-blend-multiply" aria-hidden="true">
+                {annotationsByPage.get(i + 1)?.map(({ annotation, rect, index }) => (
+                  <span key={`${annotation.id}-${index}`} data-annotation={annotation.id} style={annotationStyle(rect)} className={cn(
+                    "absolute rounded-[1px] bg-amber-300/55",
+                    annotationTarget?.id === annotation.id && "ring-1 ring-amber-600",
+                  )} />
+                ))}
+              </div>
               <div className="pdf-text-layer absolute inset-0" />
+              {mode === "text" && annotationsByPage.get(i + 1)?.map(({ annotation, rect, index }) => (
+                index === 0 && annotation.note && (
+                  <Button key={annotation.id} type="button" variant="outline" size="icon" aria-label={`查看第 ${i + 1} 页批注`}
+                    className="absolute left-2 z-10 size-6 border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                    style={{ top: `${rect.y * 100}%` }} onClick={(event) => {
+                      event.stopPropagation();
+                      showPopover(annotation.quote, annotation.rectangles, event.currentTarget.getBoundingClientRect(), annotation);
+                    }}>
+                    <MessageSquare className="size-3.5" />
+                  </Button>
+                )
+              ))}
               {mode === "image" && (
                 <ImageSelectOverlay
                   pageNumber={i + 1}
@@ -426,6 +544,25 @@ export default function PdfViewer({
             </div>
           ))}
       </div>
+      {selectionError && <p role="alert" className="absolute bottom-3 left-3 z-20 rounded border bg-popover p-2 text-xs text-destructive">{selectionError}</p>}
+      {popover && <PdfAnnotationControls
+        key={popover.key}
+        mark={{ quote: popover.quote, rectangles: popover.rectangles }}
+        existing={popover.existing}
+        allowSave={annotationsReady}
+        anchor={popover.anchor}
+        save={saveAnnotation}
+        remove={removeAnnotation}
+        close={() => {
+          setPopover((current) => current?.key === popover.key ? null : current);
+          window.getSelection()?.removeAllRanges();
+        }}
+        translate={() => {
+          onTextSelect?.(popover.quote);
+          setPopover(null);
+          window.getSelection()?.removeAllRanges();
+        }}
+      />}
     </div>
   );
 }
@@ -465,8 +602,9 @@ async function renderPage(
 
   // Build text layer
   textLayer.innerHTML = "";
-  textLayer.style.width = `${Math.floor(viewport.width)}px`;
-  textLayer.style.height = `${Math.floor(viewport.height)}px`;
+  textLayer.style.setProperty("--total-scale-factor", String(viewport.scale * (viewport.userUnit || 1)));
+  textLayer.style.setProperty("--scale-round-x", "1px");
+  textLayer.style.setProperty("--scale-round-y", "1px");
   if (mode === "text") {
     const textContent = await page.getTextContent();
     // Build using TextLayer class (pdfjs v6)

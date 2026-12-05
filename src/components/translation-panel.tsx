@@ -80,24 +80,19 @@ export default function TranslationPanel({
 
   return (
     <div className="flex flex-col h-full bg-background">
-      <div className="px-3 py-2.5 border-b flex items-center gap-2">
-        <Languages className="h-4 w-4 text-primary" />
-        <span className="text-sm font-semibold">翻译</span>
-        <span className="text-[10px] text-muted-foreground/70 ml-1 hidden sm:inline">
-          点中间段落自动翻译
-        </span>
-        {entries.length > 0 && (
+      {entries.length > 0 && (
+        <div className="flex shrink-0 justify-end px-3 pt-2">
           <Button
             variant="ghost"
             size="sm"
             className="ml-auto h-6 w-6 p-0"
             onClick={() => setEntries([])}
-            title="清空"
+            aria-label="清空翻译"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
         <div className="p-3 space-y-2.5">
@@ -105,7 +100,7 @@ export default function TranslationPanel({
             <div className="flex flex-col items-center justify-center py-8 text-muted-foreground/70 gap-2 text-center px-4">
               <Languages className="h-6 w-6 opacity-30" />
               <p className="text-xs">点击中间区域的段落</p>
-              <p className="text-[10px]">或在「原文 PDF」Tab 中选中文字，自动翻译为中文</p>
+              <p className="text-[10px]">也可以在「原文 PDF」选中文字后点击「翻译」</p>
               <p className="text-[10px] text-muted-foreground/60 mt-2">
                 翻译历史会保留在此面板，可上下滚动
               </p>

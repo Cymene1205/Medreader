@@ -60,7 +60,12 @@ server.log
 /db/*.db-journal
 /uploads/
 /data/
-/prisma/dev.db
+/prisma/*.db*
+/dev.pid
+/.playwright-cli/
+/output/
+/tool-results/
+/worklog.md
 .env.production
 .zscripts/
 agent-ctx/
@@ -77,3 +82,5 @@ agent-ctx/
 # The user-uploads directory is already covered by `/uploads/` above.
 # Legacy source bundles may contain historic credentials; keep them private.
 /download/medreader*src*.tar.gz
+/download/quota-feature.*
+/download/*.png

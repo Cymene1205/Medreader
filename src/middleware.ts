@@ -83,6 +83,7 @@ export const config = {
   //   api/upload                              — 大文件上传，绕过 middleware 避免被
   //                                              Next.js 16 默认 10MB body 限制截断
   //                                              (route 内部用 getServerSession 做真正的认证)
+  //   api/reading-folder                      — 同样支持 PDF 上传，路由内验证登录和本机访问
   //   api/chat | api/translate | api/vision   — 匿名访问 (路由内部按 IP hash 限额)
   //   api/llm-test | api/vision-test          — LLM / Vision 连接测试，匿名可用
   //   api/quota                               — 查询额度，匿名也能看自己的 IP 额度
@@ -92,6 +93,6 @@ export const config = {
   // Root `/` is matched by this regex too, but the middleware function
   // short-circuits it (see above).
   matcher: [
-    "/((?!login|register|landing|api/auth|api/upload|api/chat|api/translate|api/vision|api/vision-test|api/llm-test|api/quota|api/paper-images|_next|polyfills.js|pdf.worker.js|logo.svg|robots.txt|favicon.ico).*)",
+    "/((?!login|register|landing|api/auth|api/upload|api/reading-folder|api/chat|api/translate|api/vision|api/vision-test|api/llm-test|api/quota|api/paper-images|_next|polyfills.js|pdf.worker.js|logo.svg|robots.txt|favicon.ico).*)",
   ],
 };

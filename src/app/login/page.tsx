@@ -3,8 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { signIn, useSession } from "next-auth/react";
 import { Loader2, BookOpen, LogIn } from "lucide-react";
+import { readerCallback } from "@/lib/reader-links";
 
 import {
   Card,
@@ -21,7 +22,12 @@ import { Label } from "@/components/ui/label";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/app";
+  const callbackUrl = readerCallback(searchParams.get("callbackUrl"));
+  const { status } = useSession();
+
+  React.useEffect(() => {
+    if (status === "authenticated") router.replace(callbackUrl);
+  }, [status, router, callbackUrl]);
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -44,8 +50,7 @@ function LoginForm() {
         setLoading(false);
         return;
       }
-      router.push(res.url || callbackUrl || "/");
-      router.refresh();
+      window.location.replace(callbackUrl);
     } catch (e) {
       setError("登录失败，请稍后重试");
       setLoading(false);

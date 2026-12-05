@@ -76,13 +76,14 @@ export async function GET(
       );
     }
 
-    // Derive a filename for the Content-Disposition header. Use the
-    // paper title if available; fall back to the id.
     const safeTitle = (paper.title || "paper")
+      .replace(/\.pdf$/i, "")
       .replace(/[\\/:*?"<>|]/g, "_")
       .replace(/\s+/g, "_")
-      .slice(0, 80);
-    const filename = `${safeTitle}.pdf`;
+      .slice(0, 80)
+      .toWellFormed();
+    const filename = encodeURIComponent(`${safeTitle || "paper"}.pdf`)
+      .replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
 
     // Pass the Buffer to NextResponse. Node's Buffer is a Uint8Array subclass
     // and at runtime Next.js handles it fine, but TypeScript's strict BodyInit
@@ -94,7 +95,7 @@ export async function GET(
       headers: {
         "Content-Type": "application/pdf",
         "Content-Length": String(buffer.length),
-        "Content-Disposition": `inline; filename="${filename}"`,
+        "Content-Disposition": `inline; filename="paper.pdf"; filename*=UTF-8''${filename}`,
         "Cache-Control": "private, max-age=300, immutable",
         "X-Content-Type-Options": "nosniff",
       },

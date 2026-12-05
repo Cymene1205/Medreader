@@ -4,6 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { useSession, signOut } from "next-auth/react";
 import PdfViewer from "@/components/pdf-viewer";
+import { PdfAnnotationsPanel } from "@/components/pdf-annotation-controls";
+import { usePaperAnnotations } from "@/hooks/use-paper-annotations";
+import { useReadingProgress } from "@/hooks/use-reading-progress";
+import { fetchFolderPdf } from "@/lib/reading-folder-client";
+import { READER_HOME, paperLink } from "@/lib/reader-links";
 import OutlinePanel, {
   type Outline,
   type OutlineChild,
@@ -13,6 +18,7 @@ import type { Figure, Citation } from "@/components/figure-chain";
 import TranslationPanel from "@/components/translation-panel";
 import ChatPanel from "@/components/chat-panel";
 import MindmapView from "@/components/mindmap-view";
+import PaperImport from "@/components/paper-import";
 import BlockReader, { type MinerUBlock, type BlockReaderHandle } from "@/components/block-reader";
 import LLMSettingsDialog, {
   refreshLLMHeaders,
@@ -28,8 +34,8 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { MAX_UPLOAD_BYTES } from "@/lib/pdf-upload";
 import {
-  Upload,
   Loader2,
   BookOpen,
   Info,
@@ -86,6 +92,12 @@ export default function Home() {
   const [paperBlocks, setPaperBlocks] = useState<MinerUBlock[] | null>(null);
   const [paperImagesDir, setPaperImagesDir] = useState<string | null>(null);
   const [paperId, setPaperId] = useState<string | null>(null);
+  const userId = (session?.user as { id?: string } | undefined)?.id;
+  const annotations = usePaperAnnotations(paperId, userId);
+  const readingProgress = useReadingProgress(paperId, userId);
+  const [annotationTarget, setAnnotationTarget] = useState<{ id: string; nonce: number } | null>(null);
+  const [rightTab, setRightTab] = useState("translation");
+  const [openingSavedPaper, setOpeningSavedPaper] = useState(false);
 
   const [outline, setOutline] = useState<Outline | null>(null);
   const [outlineLoading, setOutlineLoading] = useState(false);
@@ -152,7 +164,6 @@ export default function Home() {
   const [outlineCollapsed, setOutlineCollapsed] = useState(false);
   // headingCollapsed was removed along with the HeadingNavigator panel —
   // paragraph navigation is now inside the 智能解析 toolbar.
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const blockReaderRef = useRef<BlockReaderHandle>(null);
 
   // ── Share button state ─────────────────────────────────────────────────
@@ -364,6 +375,7 @@ export default function Home() {
 
     const params = new URLSearchParams(window.location.search);
     const sharedId = params.get("paperId") || params.get("p");
+    const annotationId = params.get("annotationId");
     console.log(`[shared] mount, URL paperId param = ${sharedId ? `"${sharedId}"` : "(none)"}`);
     if (!sharedId) {
       // No paperId in URL → this is a fresh visit, show the empty state
@@ -372,9 +384,7 @@ export default function Home() {
       return;
     }
 
-    // Mark as "loading a shared paper" so the UI shows progress
-    setUploadStage("parsing");
-    setMineruStatus("正在加载分享的论文…");
+    setOpeningSavedPaper(true);
     setOutlineCollapsed(false);
     console.log(`[shared] loading paper ${sharedId} from server`);
 
@@ -390,12 +400,16 @@ export default function Home() {
         let paperData = await paperRes.json();
         const parseDeadline = Date.now() + 20 * 60 * 1000;
         while (paperData.parseStatus === "pending" && Date.now() < parseDeadline) {
+          setOpeningSavedPaper(false);
+          setUploadStage("parsing");
           setMineruStatus(paperData.parseMessage || "正在恢复解析任务…");
           await new Promise(resolve => setTimeout(resolve, 2000));
           const statusRes = await fetch(`/api/paper/${sharedId}`);
           if (statusRes.ok) paperData = await statusRes.json();
         }
         if (paperData.parseStatus !== "done") throw new Error(paperData.parseMessage || "解析尚未完成，请稍后重新打开");
+        setOpeningSavedPaper(true);
+        setUploadStage("idle");
         console.log(`[shared] paper metadata loaded: title="${paperData.title}", hasMarkdown=${!!paperData.markdown}, hasBlocks=${!!paperData.blocks}`);
 
         // 2. Fetch PDF binary (for PdfViewer)
@@ -416,6 +430,10 @@ export default function Home() {
         // 3. Apply state — similar to onFile's post-upload state
         setParseNotice(paperData.parseMessage?.includes("本地") ? paperData.parseMessage : null);
         setPaperId(sharedId);
+        if (annotationId && pdfBuf) {
+          setAnnotationTarget({ id: annotationId, nonce: Date.now() });
+          setRightTab("annotations");
+        }
         setFileName(paperData.title || "shared-paper.pdf");
         setPaperText(paperData.parsedText || "");
         setPaperMarkdown(paperData.markdown || null);
@@ -436,8 +454,6 @@ export default function Home() {
         } else if (paperData.blocks || paperData.markdown) {
           setActiveView("blocks");
         }
-        setUploadStage("analyzing");
-        setMineruStatus("正在加载分析结果…");
 
         // 4. Fetch the analysis outline
         try {
@@ -475,13 +491,11 @@ export default function Home() {
         console.log(`[shared] done in ${Math.round(performance.now() - t0)}ms — paper "${paperData.title}" is now visible to the recipient`);
       } catch (e) {
         console.error("[shared] load failed:", e);
-        setOutlineError(
-          e instanceof Error
-            ? `加载分享的论文失败：${e.message}`
-            : "加载分享的论文失败"
-        );
+        setOutlineError(e instanceof Error ? `打开论文失败：${e.message}` : "打开论文失败");
         setUploadStage("idle");
         setMineruStatus("");
+      } finally {
+        setOpeningSavedPaper(false);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -503,11 +517,6 @@ export default function Home() {
         alert("目前仅支持 PDF 格式");
         return;
       }
-      // 50 MB hard cap — matches server-side MAX_UPLOAD_BYTES in
-      // src/app/api/upload/route.ts and `bodySizeLimit` in next.config.ts.
-      // Rejecting on the client avoids a wasted round-trip for files the
-      // server will refuse anyway.
-      const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
       if (file.size > MAX_UPLOAD_BYTES) {
         alert(
           `文件过大（${(file.size / 1024 / 1024).toFixed(1)} MB），单文件上限 50 MB。请拆分或压缩后上传。`
@@ -518,6 +527,9 @@ export default function Home() {
       const bufForText = buf.slice(0);
       setFileData(buf);
       setFileName(file.name);
+      setPaperId(null);
+      setPaperText("");
+      setAnnotationTarget(null);
       setOutline(null);
       setOutlineError(null);
       setSelectedText("");
@@ -576,6 +588,10 @@ export default function Home() {
           throw new Error(j.error || `Upload failed HTTP ${upRes.status}`);
         }
         const upData = await upRes.json();
+        if (upData.reused) {
+          window.location.assign(`/app?paperId=${encodeURIComponent(upData.paperId)}`);
+          return;
+        }
         serverPaperId = upData.paperId;
         setPaperId(upData.paperId);
         window.history.replaceState(null, "", `/app?paperId=${encodeURIComponent(upData.paperId)}`);
@@ -815,14 +831,31 @@ export default function Home() {
     []
   );
 
-  const onFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (f) onFile(f);
-    e.target.value = "";
-  };
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const source = params.get("source");
+    if (!source || params.has("paperId") || params.has("p")) return;
 
-  /** PDF text selection handler (legacy, for the PDF tab). */
+    const controller = new AbortController();
+    setOpeningSavedPaper(true);
+    fetchFolderPdf(source, AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]))
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        if ("paperId" in result) window.location.replace(paperLink(result.paperId));
+        else void onFile(result.file).catch((error) => setOutlineError(error instanceof Error ? error.message : "无法打开该 PDF"));
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setOutlineError(error instanceof Error ? error.message : "无法打开该 PDF");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setOpeningSavedPaper(false);
+      });
+    return () => controller.abort();
+  }, [onFile]);
+
+  /** Translate text chosen from the PDF selection toolbar. */
   const onTextSelect = useCallback((text: string) => {
+    setRightTab("translation");
     setSelectedText(text);
     setSelectedBlockIdx(null);
     setSelectionNonce((n) => n + 1);
@@ -830,6 +863,7 @@ export default function Home() {
 
   /** BlockReader paragraph click — fires translation + marks active block. */
   const onParagraphClick = useCallback((text: string, blockIdx: number) => {
+    setRightTab("translation");
     setSelectedText(text);
     setSelectedBlockIdx(blockIdx);
     setSelectionNonce((n) => n + 1);
@@ -877,13 +911,13 @@ export default function Home() {
     done: "分析完成",
   };
 
-  const isBusy = outlineLoading || uploadStage === "uploading" || uploadStage === "parsing";
+  const isBusy = openingSavedPaper || outlineLoading || uploadStage === "uploading" || uploadStage === "parsing";
 
   return (
     <div className="h-screen w-screen flex flex-col bg-background overflow-hidden">
       {/* Header */}
       <header className="glass-header h-12 flex-shrink-0 flex items-center px-4 gap-3 border-b border-border/30">
-        <div className="flex items-center gap-2">
+        <Link href={READER_HOME} aria-label="返回阅读首页" className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center shadow-sm">
             <BookOpen className="h-4 w-4 text-primary-foreground" />
           </div>
@@ -891,15 +925,15 @@ export default function Home() {
           <span className="text-[10px] opacity-70 hidden sm:inline">
             MinerU 驱动 · 智能解析
           </span>
-        </div>
+        </Link>
 
         <div className="flex-1" />
 
         {/* Upload stage indicator */}
-        {uploadStage !== "idle" && uploadStage !== "done" && (
+        {(openingSavedPaper || (uploadStage !== "idle" && uploadStage !== "done")) && (
           <span className="text-[11px] opacity-90 flex items-center gap-1.5 mr-2">
             <Loader2 className="h-3 w-3 animate-spin" />
-            {stageLabel[uploadStage]}
+            {openingSavedPaper ? "正在打开已保存的论文…" : stageLabel[uploadStage]}
           </span>
         )}
 
@@ -921,27 +955,17 @@ export default function Home() {
           )}
         </Button>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".pdf,application/pdf"
-          onChange={onFileInput}
-          className="hidden"
-        />
-        <Button
-          onClick={() => fileInputRef.current?.click()}
-          size="sm"
-          variant="secondary"
-          className="h-8 gap-1.5"
-          disabled={isBusy}
+        <PaperImport busy={isBusy} signedIn={status === "authenticated"} onImport={onFile} />
+
+        {paperId && userId && <Button
+          variant="secondary" size="sm" className="h-8 gap-1.5"
+          aria-pressed={readingProgress.read} disabled={readingProgress.saving}
+          title={readingProgress.read ? "改为在读" : "标为已读"}
+          onClick={() => readingProgress.toggle().catch((error) => setOutlineError(error.message))}
         >
-          {isBusy ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Upload className="h-3.5 w-3.5" />
-          )}
-          导入 PDF
-        </Button>
+          {readingProgress.read && <Check className="size-3.5" />}
+          {readingProgress.read ? "已读" : "标为已读"}
+        </Button>}
 
         {paperId && paperText && (
           <Button onClick={analyzeSavedPaper} size="sm" variant="secondary" disabled={isBusy} className="h-8">
@@ -1128,7 +1152,7 @@ export default function Home() {
               variant="ghost"
               size="sm"
               className="h-8 w-8 p-0 text-background hover:bg-background/10"
-              onClick={() => signOut({ callbackUrl: "/" })}
+              onClick={() => signOut({ callbackUrl: "/login" })}
               title="登出"
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -1295,12 +1319,18 @@ export default function Home() {
                   className="flex-1 mt-0 min-h-0 data-[state=inactive]:hidden"
                 >
                   <PdfViewer
+                    key={paperId ?? "new-paper"}
                     fileData={fileData}
                     fileName={fileName}
                     onTextSelect={onTextSelect}
                     onImageSelect={onImageSelect}
                     highlightToken={highlightToken}
                     jumpToPage={jumpToPage}
+                    annotations={annotations.items}
+                    annotationsReady={annotations.ready}
+                    saveAnnotation={annotations.save}
+                    removeAnnotation={annotations.remove}
+                    annotationTarget={annotationTarget}
                   />
                 </TabsContent>
 
@@ -1334,14 +1364,35 @@ export default function Home() {
           <Panel defaultSize={30} minSize={24}>
             <PanelGroup direction="vertical" autoSaveId="medreader-right-v">
               <Panel defaultSize={42} minSize={20}>
-                <div className="h-full border-b bg-card">
-                  <TranslationPanel
-                    selectedText={selectedText}
-                    selectedBlockIdx={selectedBlockIdx}
-                    selectionNonce={selectionNonce}
-                    llmHeaders={llmHeaders}
-                  />
-                </div>
+                <Tabs value={rightTab} onValueChange={setRightTab} className="flex h-full min-h-0 flex-col gap-0 border-b bg-card">
+                  <div className="shrink-0 border-b px-2 py-1.5">
+                    <TabsList className="h-8" aria-label="阅读工具">
+                      <TabsTrigger value="translation" className="px-3 text-xs">翻译</TabsTrigger>
+                      <TabsTrigger value="annotations" className="px-3 text-xs">标注</TabsTrigger>
+                    </TabsList>
+                  </div>
+                  <TabsContent forceMount value="translation" className="min-h-0 flex-1 data-[state=inactive]:hidden">
+                    <TranslationPanel
+                      selectedText={selectedText}
+                      selectedBlockIdx={selectedBlockIdx}
+                      selectionNonce={selectionNonce}
+                      llmHeaders={llmHeaders}
+                    />
+                  </TabsContent>
+                  <TabsContent value="annotations" className="min-h-0 flex-1">
+                    <PdfAnnotationsPanel
+                      items={annotations.items}
+                      loading={annotations.loading}
+                      error={annotations.error}
+                      retry={annotations.retry}
+                      activeId={annotationTarget?.id}
+                      onJump={(annotation) => {
+                        setActiveView("pdf");
+                        setAnnotationTarget({ id: annotation.id, nonce: Date.now() });
+                      }}
+                    />
+                  </TabsContent>
+                </Tabs>
               </Panel>
               <PanelResizeHandle className="resize-handle-v" />
               <Panel defaultSize={58} minSize={20}>

@@ -11,6 +11,8 @@
 
 **仓库**：[github.com/Cymene1205/Medreader](https://github.com/Cymene1205/Medreader) · **版本**：v0.3.4 · **协议**：MIT
 
+macOS 上克隆仓库后运行 `npm run setup:local`，安装脚本会创建桌面文献目录和启动快捷方式。详见 [本地安装](LOCAL_DEPLOY.md#macos-本地运行)。
+
 ---
 
 ## § I. 这是什么 — 项目概览

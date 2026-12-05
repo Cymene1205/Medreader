@@ -15,6 +15,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:reset": "prisma migrate reset",
+    "setup:local": "node scripts/setup-local.mjs",
     "start:local": "node scripts/start-local.mjs",
     "stop:local": "node scripts/start-local.mjs stop",
     "test:mineru": "tsx scripts/test-mineru-local.ts"

@@ -1,134 +1,117 @@
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
-import { mkdirSync, writeFileSync } from "fs";
-import { join, extname } from "path";
-import { randomUUID } from "crypto";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { trackEvent } from "@/lib/track";
 import { ensurePaperParsing } from "@/lib/paper-parse";
+import { pdfDigest } from "@/lib/pdf-digest";
+import { MAX_UPLOAD_BYTES } from "@/lib/pdf-upload";
 import { checkAndIncrement } from "@/lib/quota";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-// 50 MB hard cap — matches `experimental.serverActions.bodySizeLimit`
-// in next.config.ts and the client-side check in app/page.tsx.
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const uploadsDir = process.env.UPLOADS_DIR || "/home/z/my-project/uploads";
 
-// Ensure the uploads directory exists at module load (server warm-up).
-// Path is configurable via UPLOADS_DIR env var so the same code runs in
-// dev (sandbox) and Docker (container with mounted volume).
-const UPLOADS_DIR = process.env.UPLOADS_DIR || "/home/z/my-project/uploads";
-try {
-  mkdirSync(UPLOADS_DIR, { recursive: true });
-} catch {
-  // Directory creation may fail under some sandbox configurations; we'll
-  // surface the error at write time if it persists.
+class ParseQuotaExceeded extends Error {
+  constructor(readonly quota: { count: number; limit: number }) {
+    super(`今日 PDF 解析额度已用尽（${quota.count}/${quota.limit}）。明日 0:00 (UTC+8) 重置。`);
+  }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    mkdirSync(UPLOADS_DIR, { recursive: true });
-
-    // Authentication required — anonymous upload is no longer allowed
-    // (production hardening, see fix #1 in the production fix pack).
     const session = await getServerSession(authOptions);
-    const userId = (session?.user as any)?.id ?? null;
-    const userRole = (session?.user as any)?.role ?? null;
+    const user = session?.user as { id?: string; role?: string } | undefined;
+    const userId = user?.id;
     if (!userId) {
-      return NextResponse.json(
-        { error: "请先登录后再上传 PDF", code: "UNAUTHORIZED" },
-        { status: 401 }
-      );
-    }
-
-    // Quota check — MinerU is the expensive resource.
-    // Admins bypass the counter entirely (see roleBypassesQuota in src/lib/quota.ts).
-    const quota = await checkAndIncrement("mineru_parse", userId, req, userRole);
-    if (!quota.ok) {
-      return NextResponse.json(
-        {
-          error: `今日 PDF 解析额度已用尽（${quota.count}/${quota.limit}）。明日 0:00 (UTC+8) 重置。`,
-          quota,
-        },
-        { status: 429 }
-      );
+      return NextResponse.json({ error: "请先登录后再上传 PDF", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
     const formData = await req.formData();
     const file = formData.get("file");
-    if (!(file instanceof File)) {
-      return NextResponse.json(
-        { error: "Missing 'file' field in multipart form data" },
-        { status: 400 }
-      );
+    if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".pdf")) {
+      return NextResponse.json({ error: "请选择 PDF 文件" }, { status: 400 });
     }
-
-    // Size check — 50 MB hard cap. The client also enforces this, but we
-    // double-check on the server so a malicious or buggy client can't
-    // exceed the limit.
     if (file.size > MAX_UPLOAD_BYTES) {
       return NextResponse.json(
-        {
-          error: `文件过大（${(file.size / 1024 / 1024).toFixed(1)} MB），单文件上限 50 MB。请拆分或压缩后上传。`,
-          code: "FILE_TOO_LARGE",
-        },
-        { status: 413 }
+        { error: `文件过大（${(file.size / 1024 / 1024).toFixed(1)} MB），单文件上限 50 MB。`, code: "FILE_TOO_LARGE" },
+        { status: 413 },
       );
     }
 
-    const originalName = file.name || "paper.pdf";
-    const ext = extname(originalName).toLowerCase() || ".pdf";
-    const storedName = `${randomUUID()}${ext}`;
-    const storedPath = join(UPLOADS_DIR, storedName);
-
-    // Persist file to disk.
-    const arrayBuf = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuf);
-    writeFileSync(storedPath, buffer);
-
-    // Create the Paper record with parseStatus="pending".
-    const paper = await db.paper.create({
-      data: {
-        title: originalName,
-        filePath: storedPath,
-        parseStatus: "pending",
-        userId: userId,
-      },
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const identity = { userId_pdfDigest: { userId, pdfDigest: pdfDigest(bytes) } };
+    const match = await db.paperPdfIdentity.findUnique({
+      where: identity,
+      select: { paper: { select: { id: true, parseStatus: true } } },
     });
+    const existing = match?.paper;
+    if (existing && existing.parseStatus !== "error") {
+      return NextResponse.json({ paperId: existing.id, reused: true });
+    }
 
-    trackEvent(userId, "upload_pdf", originalName).catch(() => {});
+    await mkdir(uploadsDir, { recursive: true });
+    const storedPath = join(uploadsDir, `${randomUUID()}.pdf`);
+    let saved = false;
+    try {
+      await writeFile(storedPath, bytes, { flag: "wx" });
+      let result;
+      try {
+        result = await db.$transaction(async (tx) => {
+          let paperId: string;
+          if (existing) {
+            const claimed = await tx.paper.updateMany({
+              where: { id: existing.id, parseStatus: "error" },
+              data: { filePath: storedPath, parseStatus: "pending", parseMessage: null, mineruTaskId: null },
+            });
+            if (!claimed.count) return null;
+            paperId = existing.id;
+          } else {
+            const paper = await tx.paper.create({
+              data: { title: file.name, filePath: storedPath, userId },
+              select: { id: true },
+            });
+            paperId = paper.id;
+            await tx.paperPdfIdentity.create({ data: { ...identity.userId_pdfDigest, paperId } });
+          }
 
-    // Fire-and-forget background parsing using MinerU.
-    // CRITICAL: must NEVER reject — attach .catch() to prevent the
-    // process from being killed by an unhandled rejection.
-    ensurePaperParsing(paper.id, storedPath).catch((e) => {
-      console.error(`[upload] background parse crashed for ${paper.id}:`, e);
-      // Last-ditch effort to mark as error in DB
-      db.paper
-        .update({ where: { id: paper.id }, data: { parseStatus: "error" } })
-        .catch(() => {});
-    });
+          const quota = await checkAndIncrement("mineru_parse", userId, req, user.role, tx);
+          if (!quota.ok) throw new ParseQuotaExceeded(quota);
+          return { paperId, quota: { count: quota.count, limit: quota.limit } };
+        });
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+        // Another upload committed the same account + PDF while this one was writing.
+      }
+      if (!result) {
+        const winner = await db.paperPdfIdentity.findUniqueOrThrow({ where: identity, select: { paperId: true } });
+        return NextResponse.json({ paperId: winner.paperId, reused: true });
+      }
+      saved = true;
 
-    return NextResponse.json(
-      {
-        paperId: paper.id,
+      trackEvent(userId, "upload_pdf", file.name).catch(() => {});
+      ensurePaperParsing(result.paperId, storedPath).catch((error) => {
+        console.error(`[upload] background parse crashed for ${result.paperId}:`, error);
+      });
+      return NextResponse.json({
+        ...result,
+        reused: false,
         parseMode: process.env.PDF_PARSE_MODE === "local" ? "local" : "mineru",
         uploadUrl: storedPath,
-        quota: { count: quota.count, limit: quota.limit },
-      },
-      { status: 200 }
-    );
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    console.error("[upload] failed:", e);
-    return NextResponse.json({ error: msg }, { status: 500 });
+      });
+    } finally {
+      if (!saved) await rm(storedPath, { force: true }).catch(console.error);
+    }
+  } catch (error) {
+    if (error instanceof ParseQuotaExceeded) {
+      return NextResponse.json({ error: error.message, quota: error.quota }, { status: 429 });
+    }
+    console.error("[upload] failed:", error);
+    return NextResponse.json({ error: "无法导入 PDF，请稍后重试" }, { status: 500 });
   }
 }
-
-/**
- * Run MinerU in the background, store markdown + blocks + imagesDir.
- * Falls back to pdfjs-dist only on MinerU failure (and stores plain
- * text only, no blocks).
- */

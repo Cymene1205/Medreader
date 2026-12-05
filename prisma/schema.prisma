@@ -24,6 +24,9 @@ model User {
   feedbacks    Feedback[]
   events       UsageEvent[]
   papers       Paper[]
+  pdfAnnotations PdfAnnotation[]
+  pdfIdentities PaperPdfIdentity[]
+  readingProgress ReadingProgress[]
 }
 
 model Account {
@@ -77,6 +80,9 @@ model Paper {
   createdAt   DateTime @default(now())
   chatLogs    ChatLog[]
   figures     Figure[]
+  pdfAnnotations PdfAnnotation[]
+  pdfIdentity PaperPdfIdentity?
+  readingProgress ReadingProgress[]
 
   // Citation alignment JSON — array of { figureLabel, panels[], sentence, pageIndex, isSupp }
   // Built by src/lib/align-citations.ts after MinerU parse completes.
@@ -85,6 +91,44 @@ model Paper {
   // Unified 4-layer analysis JSON (questionBackground / argumentSpine / novelty / limitsOpportunities)
   // Replaces the old 6-dimension outline storage. See design doc / MedReader功能提示词_全文框架合并终版.md §4.2
   analysisJson  String?
+
+}
+
+model PaperPdfIdentity {
+  userId    String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pdfDigest String
+  paperId   String @unique
+  paper     Paper  @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pdfDigest])
+}
+
+model PdfAnnotation {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paperId    String
+  paper      Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  quote      String
+  rectangles String
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, paperId])
+}
+
+model ReadingProgress {
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentKey  String
+  paperId      String
+  paper        Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  lastOpenedAt DateTime @default(now())
+  readAt       DateTime?
+
+  @@id([userId, documentKey])
+  @@index([userId, readAt, lastOpenedAt])
 }
 
 // Figure — one row per main figure extracted from a paper.

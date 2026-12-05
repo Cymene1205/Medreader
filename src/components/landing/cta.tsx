@@ -7,8 +7,8 @@ import { ArrowRight, BrainCircuit, Server, FileText } from "lucide-react";
 export function CTA() {
   const { data: session, status } = useSession();
   // v2.0 解耦式架构：未登录主 CTA 指向 /login（登录是入口）。
-  const primaryHref = status === "loading" ? "/login" : session?.user ? "/app" : "/login";
-  const primaryLabel = session?.user ? "进入工作台" : "立即开始阅读";
+  const primaryHref = status === "loading" ? "/login" : session?.user ? "/app/home" : "/login";
+  const primaryLabel = session?.user ? "进入阅读首页" : "立即开始阅读";
   return (
     <section
       id="cta"

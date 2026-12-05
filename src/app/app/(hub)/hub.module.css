@@ -1,0 +1,30 @@
+.shell {
+  --hub-background: #edf2f5;
+  --hub-surface: #f9fbfc;
+  --hub-border: #d2dfe5;
+  --hub-text: #182734;
+  --hub-secondary: #536674;
+  --hub-accent: #245673;
+  --hub-accent-fill: #245673;
+  --hub-on-accent: #f6fbff;
+  --hub-highlight: #dfebf3;
+
+  min-height: 100dvh;
+  background: var(--hub-background);
+  color: var(--hub-text);
+}
+
+.shell :global(.font-serif-cn) {
+  font-family: "Songti SC", var(--font-serif-cn), "Noto Serif SC", "STSong", serif;
+}
+
+:global(.dark) .shell {
+  --hub-background: #151d23;
+  --hub-surface: #1e2932;
+  --hub-border: #3d4f5c;
+  --hub-text: #e7f1f7;
+  --hub-secondary: #b4c5d1;
+  --hub-accent: #a3d3ed;
+  --hub-accent-fill: #326686;
+  --hub-highlight: #263d4a;
+}

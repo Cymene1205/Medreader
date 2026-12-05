@@ -60,3 +60,5 @@ local-demo-guide.md
 # Pasted documents and legacy bundles may contain historic credentials.
 upload
 download/medreader*src*.tar.gz
+download/quota-feature.*
+download/*.png

@@ -6,7 +6,13 @@ const jobs = state.medreaderJobs ??= new Map<string, Promise<void>>();
 export function ensurePaperParsing(paperId: string, filePath: string, batchId?: string): Promise<void> {
   const existing = jobs.get(paperId);
   if (existing) return existing;
-  const job = parsePdfBackground(paperId, filePath, batchId).finally(() => jobs.delete(paperId));
+  const job = db.paper.findUnique({ where: { id: paperId }, select: { parseStatus: true, filePath: true } })
+    .then((paper) => {
+      if (paper?.parseStatus === "pending" && paper.filePath === filePath) {
+        return parsePdfBackground(paperId, filePath, batchId);
+      }
+    })
+    .finally(() => jobs.delete(paperId));
   jobs.set(paperId, job);
   return job;
 }

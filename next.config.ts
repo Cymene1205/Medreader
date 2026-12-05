@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
     "http://*.space-z.ai",
   ],
   // 医学 PDF 普遍 5-30 MB，Next.js 默认 1 MB body 限制会让上传必挂。
-  // 上限 50 MB 与 src/app/api/upload/route.ts 的 MAX_UPLOAD_BYTES 一致。
+  // 上限 50 MB 与 src/lib/pdf-upload.ts 的 MAX_UPLOAD_BYTES 一致。
   experimental: {
     serverActions: {
       bodySizeLimit: "50mb",

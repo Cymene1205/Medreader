@@ -72,10 +72,10 @@ export function SiteHeader() {
           <div className="flex items-center gap-2">
             {status === "loading" ? null : session?.user ? (
               <Link
-                href="/app"
+                href="/app/home"
                 className="inline-flex items-center gap-1.5 px-4 py-2 font-sans-ui text-[11px] tracking-[0.1em] uppercase bg-[var(--burgundy)] text-[var(--paper)] rounded-sm hover:bg-[var(--burgundy-deep)] transition-colors shadow-sm"
               >
-                进入工作台
+                进入阅读首页
                 <ArrowRight className="w-3 h-3" />
               </Link>
             ) : (
