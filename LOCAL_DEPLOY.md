@@ -46,6 +46,10 @@ ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='请换成自己的强密码' npx t
 
 之后可双击 `start-local.command` 启动和打开网页；`stop-local.command` 或 `npm run stop:local` 停止该项目的本地服务。启动脚本只监听本机地址，不会在退出终端时停止。该脚本针对 macOS；Docker 部署继续使用 `docker compose`。
 
+### Windows 本地运行
+
+Windows 10/11 使用同一套命令：安装 Node.js 22.13+ 和 Git 后，在 PowerShell 中克隆仓库并运行 `npm run setup:local`。脚本创建 `%LOCALAPPDATA%\MedReader`（数据库、日志、PDF 副本）和桌面 `MedReader 文献`，并生成「启动MedReader」「停止MedReader」两个 `.lnk` 快捷方式。Windows 不需要 Xcode 命令行工具；macOS 专有的「选择文件夹」「移到废纸篓」不可用，待读文件夹由 `.env` 的 `MEDREADER_READING_DIR` 指定。服务器 Docker 部署不受影响。
+
 ### 待读文献文件夹
 
 创建一个存放待读 PDF 的文件夹，并在本机的 `.env` 中将 `MEDREADER_READING_DIR` 设为该文件夹的绝对路径。重启服务并登录本机工作区后，点击「导入 PDF」，从「待读文献」中选择一篇论文。放入新文件后可点击「刷新列表」，也可用「选择其他 PDF」导入别处的文件。列表显示文件夹顶层的 PDF，导入会保留原文件。

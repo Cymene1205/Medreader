@@ -1,5 +1,13 @@
 # 版本记录
 
+## 未发布 — Windows 本地安装
+
+- 新增 Windows 10/11 本地一键安装：`npm run setup:local` 现在同时支持 macOS 和 Windows，自动创建 `%LOCALAPPDATA%\MedReader`、桌面 `MedReader 文献` 和 `.lnk` 启动/停止快捷方式。
+- 构建、启动与 pdfjs worker 同步改为跨平台 Node 脚本，移除对 `cp -r`、`PORT=... cmd` 等 POSIX shell 语法的依赖。
+- 启动器在 Windows 上改用 PowerShell 查询进程、`taskkill` 停止服务，并在 Windows 上通过 `cmd start` 打开浏览器。
+- Windows 上「选择文件夹」「移到废纸篓」不可用（依赖 macOS 原生书签工具），待读文件夹由 `.env` 的 `MEDREADER_READING_DIR` 指定。
+- 新增面向用户的 [macOS / Windows 快速开始](docs/QUICKSTART.zh-CN.md)。
+
 ## v0.3.4 — 参赛展示版（2026-10-13）
 
 - 将页面、导航、维度计数和导入提示中的旧维度表述统一为四维度：问题与背景、论证主线、创新性、局限与机会。

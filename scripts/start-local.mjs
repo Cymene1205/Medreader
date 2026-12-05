@@ -1,8 +1,8 @@
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { envPath, prepareFolderTool, projectRoot, readLocalSettings, stateDirectory } from "./installation-local.mjs";
+import { envPath, isWindows, prepareFolderTool, projectRoot, readLocalSettings, stateDirectory } from "./installation-local.mjs";
 
 const settings = readLocalSettings();
 const state = stateDirectory(settings);
@@ -16,11 +16,33 @@ function readPid() {
   return existsSync(pidFile) ? Number(readFileSync(pidFile, "utf8")) : 0;
 }
 
-function ownsProcess(pid) {
+function alive(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+function windowsCommandLine(pid) {
+  const result = spawnSync("powershell.exe", [
+    "-NoProfile", "-NonInteractive", "-Command",
+    `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}" -ErrorAction SilentlyContinue).CommandLine`,
+  ], { encoding: "utf8", windowsHide: true });
+  return result.stdout?.trim() || "";
+}
+
+function ownsProcess(pid) {
+  if (!alive(pid)) return false;
+  if (isWindows) {
+    const command = windowsCommandLine(pid).replaceAll("\\", "/");
+    return command.includes(server.replaceAll("\\", "/"));
+  }
   const command = spawnSync("/bin/ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" }).stdout?.trim();
   const cwd = spawnSync("/usr/sbin/lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8" }).stdout;
-  return cwd?.split("\n").includes(`n${dirname(server)}`) && (command?.includes(server) || command?.startsWith("next-server "));
+  return Boolean(cwd?.split("\n").includes(`n${dirname(server)}`)) && Boolean(command?.includes(server) || command?.startsWith("next-server "));
 }
 
 async function responds() {
@@ -28,11 +50,22 @@ async function responds() {
 }
 
 async function waitUntilReady() {
-  for (let attempt = 0; attempt < 60; attempt++) {
-    if (await responds() && ownsProcess(readPid())) return;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    // Windows 上 ownsProcess 要起 PowerShell，循环里只查 pid 存活，避免拖慢启动。
+    const owned = isWindows ? alive(readPid()) : ownsProcess(readPid());
+    if (await responds() && owned) return;
     await delay(300);
   }
   throw new Error(`MedReader 启动失败，请查看 ${join(state, "local-server.log")}`);
+}
+
+function openBrowser(url) {
+  if (isWindows) {
+    spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+    return;
+  }
+  const opener = process.platform === "darwin" ? "/usr/bin/open" : "xdg-open";
+  spawnSync(opener, [url]);
 }
 
 async function start() {
@@ -44,7 +77,7 @@ async function start() {
     if (error.code !== "EEXIST") throw error;
     if (existsSync(lockFile)) {
       const owner = Number(readFileSync(lockFile, "utf8"));
-      if (owner > 0 && spawnSync("/bin/ps", ["-p", String(owner)], { stdio: "ignore" }).status !== 0) {
+      if (owner > 0 && !alive(owner)) {
         rmSync(lockFile, { force: true });
         return start();
       }
@@ -64,6 +97,7 @@ async function start() {
         env: { ...process.env, ...native, PORT: "3000", HOSTNAME: "127.0.0.1", NODE_ENV: "production" },
         detached: true,
         stdio: ["ignore", log, log],
+        windowsHide: true,
       });
       child.on("error", (error) => console.error(error.message));
       child.unref();
@@ -82,9 +116,13 @@ try {
   if (process.argv[2] === "stop") {
     const pid = readPid();
     if (ownsProcess(pid)) {
-      process.kill(pid, "SIGTERM");
-      for (let attempt = 0; attempt < 30 && ownsProcess(pid); attempt++) await delay(200);
-      if (ownsProcess(pid)) throw new Error("MedReader 仍在运行，请稍后再试");
+      if (isWindows) {
+        spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+      } else {
+        process.kill(pid, "SIGTERM");
+      }
+      for (let attempt = 0; attempt < 30 && (isWindows ? alive(pid) : ownsProcess(pid)); attempt++) await delay(200);
+      if (isWindows ? alive(pid) : ownsProcess(pid)) throw new Error("MedReader 仍在运行，请稍后再试");
       rmSync(pidFile, { force: true });
       console.log("本地 MedReader 已停止");
     } else {
@@ -93,7 +131,7 @@ try {
   } else {
     await start();
     console.log(`MedReader 已启动：${entry}`);
-    if (!process.argv.includes("--no-open")) spawnSync("/usr/bin/open", [entry]);
+    if (!process.argv.includes("--no-open")) openBrowser(entry);
   }
 } catch (error) {
   console.error(error.message);
