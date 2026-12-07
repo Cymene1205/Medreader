@@ -1,11 +1,14 @@
-# MedReader Agent 快速开始（macOS / Windows 本地版）
+# MedReader Agent 快速开始
 
 **MedReader Agent** 是一个把「读图 / 翻译 / 问答 / 原文定位」收进一个界面的医学文献 AI 阅读器。本地运行时，PDF、账号、批注都保存在你自己的电脑上。
 
 - 仓库：<https://github.com/Cymene1205/Medreader>
 - 版本：v0.3.4（npm 包名 `medreader-agent`）
-- 系统：macOS（Apple Silicon / Intel）· Windows 10 / 11（64 位）
-- 时间：首次安装约 3–10 分钟
+- 系统：macOS 12+（Apple Silicon / Intel）· Windows 10 / 11（64 位）
+- 时间：首次安装约 5–15 分钟（取决于网络）
+- 空间：约 2 GB（依赖 + 构建产物）
+
+> 本版新增 **CNS 发表指南**：7 章、56 题的案例式阅读训练。读数据题直接对照原文图，完成后生成期刊式成就封面。用法见第 4 节。
 
 ---
 
@@ -15,8 +18,9 @@
 
 1. 一台 macOS 或 Windows 10/11 电脑，能联网；
 2. **Node.js 22.13+** 和 **Git**；
-3. 一个 [DeepSeek](https://platform.deepseek.com) 账号（充值几元即可，按量计费）；
-4. 一个能在终端执行命令的 AI Agent（Claude Code / Codex / DeepSeek Harness 等），或者你自己会复制粘贴命令。
+3. 至少 2 GB 可用磁盘空间；
+4. 一个 [DeepSeek](https://platform.deepseek.com) 账号（充值几元即可，按量计费）。不填 API Key 也能浏览文献、做选择题，但 AI 分析、翻译、开放题评分不可用；
+5. 一个能在终端执行命令的 AI Agent（Claude Code / Codex / DeepSeek Harness 等），或者你自己会复制粘贴命令。
 
 按系统准备环境：
 
@@ -41,7 +45,7 @@
 ```text
 请在这台电脑上帮我安装 MedReader Agent（macOS 或 Windows 10/11）：
 
-1. 检查环境：`node -v` 需要 ≥ 22.13，`git --version` 需要可用。
+1. 检查环境：`node -v` 需要 ≥ 22.13，`git --version` 需要可用，磁盘至少留 2 GB。
    缺 Node 就装 LTS：Windows 用 `winget install OpenJS.NodeJS.LTS`，
    macOS 用 `brew install node` 或去 nodejs.org 下载；缺 Git 也要先装。
    macOS 还要确认 `xcode-select -p` 可用，否则运行 `xcode-select --install`。
@@ -49,8 +53,9 @@
    git clone https://github.com/Cymene1205/Medreader.git
    cd Medreader
    npm run setup:local
-3. 脚本会自动建数据库、构建、创建桌面快捷方式并启动，约 3–10 分钟。
-   完成后把登录地址（应为 http://localhost:3000/login）和日志路径发给我。
+3. 脚本会自动建数据库、构建、创建桌面快捷方式并启动，约 5–15 分钟。
+   完成后确认 http://localhost:3000/login 能打开，左侧导航有「CNS 指南」，
+   并把登录地址和日志路径发给我。
 4. 不要改 .env、不要写入任何 API Key，我稍后自己在网页「模型设置」里填。
 ```
 
@@ -73,7 +78,7 @@ npm run setup:local
 `setup:local` 会自动完成：
 
 - 检查 Node 版本（macOS 还会编译文件夹书签工具）；
-- 安装依赖（`npm ci`）；
+- 安装依赖（`npm ci`，约 900 个包）；
 - 生成 `.env`（随机 `NEXTAUTH_SECRET`，`PDF_PARSE_MODE=local`）；
 - 建数据库，并把已有 PDF 建立索引；
 - 创建桌面文件夹 `MedReader 文献`；
@@ -100,7 +105,7 @@ AI 功能需要你自己提供模型 API。**文本模型是必需的**，图像
 
 ### 3.1 文本模型（必需）
 
-用于 AI 分析、翻译、大纲、Agent 提问。
+用于 AI 分析、翻译、大纲、Agent 提问，以及 CNS 开放题评分。
 
 1. 打开 <https://platform.deepseek.com> → 登录 → 「API Keys」→ 创建 → 复制 `sk-` 开头的 Key（只显示一次）；
 2. 在 MedReader 网页右上角点 **「模型设置」**；
@@ -123,7 +128,7 @@ AI 功能需要你自己提供模型 API。**文本模型是必需的**，图像
 
 ### 3.3 云端 PDF 解析（可选）
 
-新安装默认 `PDF_PARSE_MODE=local`：直接在本机提取文字和图表页面，**不需要 MinerU，也不消耗额度**。扫描版 PDF 或需要更精准的图表/OCR 时再开云端：
+新安装默认 `PDF_PARSE_MODE=local`：直接在本机提取文字和图表页面，**不需要 MinerU，也不消耗额度**。扫描版 PDF 或需要更精准的图表 / OCR 时再开云端：
 
 1. 打开 <https://mineru.net> → 注册 → 「API 管理」→ 创建 Token；
 2. 编辑项目目录里的 `.env`，改两行：
@@ -147,26 +152,59 @@ PDF_PARSE_MODE=mineru
 
 ---
 
-## 4. 导入并读第一篇论文
+## 4. CNS 发表指南（本版新增）
+
+左侧导航 **「CNS 指南」** 是一套「像审稿人一样读、像作者一样想」的案例式训练：把一个真实研究从选题到审稿拆成 7 章、56 题，做完会按首次通过率生成期刊式成就封面。
+
+### 4.1 入口与结构
+
+1. 左侧导航点 **「CNS 指南」**；
+2. 打开案例 **「案例一 · 一个不寻常的器官」**（Science 2026，机械负荷与心脏肿瘤）；
+3. 进入后是 **章节目录**：选题、预实验、主实验、组学、机制、成稿、审稿，每章显示题目数和完成进度，可以分几次做完，进度自动保存。
+
+### 4.2 怎么练
+
+- **读数据题**：8 道题直接显示论文原文图（Fig. 1–6），点图片可以看大图；先读图，再选结论。
+- **单选题**：先自己判断，再提交。第一次答错只给提示，第二次才揭示答案和考点。
+- **开放题**：用自己的话回答，系统按评分点打分；写不完整会提示「还差哪几点」。
+- **机制链**：最后一章把整条通路串起来（感受器 → 擦除酶 → 组蛋白标记 → 染色质状态 → 靶基因）。
+
+### 4.3 计分与刊级
+
+- 只看 **首次作答是否通过**；100% → Science，90–99% → Nature，80–89% → Cell，70–79% → 专业顶刊，低于 70% → 大修后接收。
+- 全部完成后进入 **成就页**：期刊式封面、模拟接收邮件、首次通过率 / 返修题数 / 用时。
+- 时间紧可以走 **快速体验**（7 题，约 12 分钟），完整案例约 60 分钟。
+
+![完成案例后生成的期刊式成就封面（示意）](assets/achievement-cover.jpg)
+
+### 4.4 说明
+
+- 原文图随仓库一起分发，不联网也能看；
+- 开放题评分需要第 3.1 节的文本模型；没有 Key 时选择题、读图题仍可正常做；
+- 练习进度存在本机数据库，换浏览器不丢，重装系统前请按第 7 节备份。
+
+---
+
+## 5. 导入并读第一篇论文
 
 1. 把 PDF 放进桌面的 **「MedReader 文献」** 文件夹（或任意位置）；
 2. 网页「阅读首页」→ 右上角 **「导入 PDF」**；
 3. 弹窗里选「待读文献」中的文件，或点「选择其他 PDF」从别处选；
 4. 解析完成后：
 
-- 左侧：全文框架 / 大纲；
-- 中间：原文 PDF、图表卡片、思维导图；
-- 右侧：Agent 提问、翻译、标注；
-- 在原文里选中文字，可以高亮、写批注、翻译；
-- 顶部可以下载 Markdown 分析稿或思维导图 HTML。
+   - 左侧：全文框架 / 大纲；
+   - 中间：原文 PDF、图表卡片、思维导图；
+   - 右侧：Agent 提问、翻译、标注；
+   - 在原文里选中文字，可以高亮、写批注、翻译；
+   - 顶部可以下载 Markdown 分析稿或思维导图 HTML。
 
-「文献」页管理在读 / 已读，「批注」页汇总所有标注。
+「文献」页管理在读 / 已读，「批注」页汇总所有标注，「知识库」页可以检索已解析论文与词条。
 
 > 功能差异：macOS 的「选择文件夹」和「移到废纸篓」依赖系统原生书签工具；Windows 上这两项不可用，待读文件夹固定为桌面 `MedReader 文献`。想换位置，改 `.env` 里的 `MEDREADER_READING_DIR` 后重启即可。
 
 ---
 
-## 5. 日常启动与停止
+## 6. 日常启动与停止
 
 | 操作 | 方法 |
 |---|---|
@@ -176,14 +214,16 @@ PDF_PARSE_MODE=mineru
 
 服务启动后会一直在后台运行，关掉终端不会停；电脑重启后需重新双击启动。
 
+如果 MedReader 已经在运行，再次双击「启动MedReader」不会报错，会直接打开现有页面。
+
 ---
 
-## 6. 数据在哪、怎么备份
+## 7. 数据在哪、怎么备份
 
 | 内容 | macOS | Windows |
 |---|---|---|
 | 你的原始 PDF | 桌面 `MedReader 文献` | 桌面 `MedReader 文献` |
-| 账号、阅读记录、批注、PDF 副本 | `~/Library/Application Support/MedReader/` | `%LOCALAPPDATA%\MedReader\` |
+| 账号、阅读记录、批注、PDF 副本、CNS 练习进度 | `~/Library/Application Support/MedReader/` | `%LOCALAPPDATA%\MedReader\` |
 | 运行日志 | `~/Library/Application Support/MedReader/local-server.log` | `%LOCALAPPDATA%\MedReader\local-server.log` |
 | 密钥与端口配置 | 项目目录 `.env` | 项目目录 `.env` |
 
@@ -193,7 +233,7 @@ Windows 上可以在文件资源管理器地址栏输入 `%LOCALAPPDATA%\MedRead
 
 ---
 
-## 7. 升级到新版本
+## 8. 升级到新版本
 
 macOS / Windows 相同（先关掉正在读的网页）：
 
@@ -213,9 +253,11 @@ npm run start:local
 npx tsx --env-file=.env scripts/index-paper-pdfs.ts
 ```
 
+升级后如果页面还是旧版本，强制刷新一次浏览器（macOS `Cmd + Shift + R`，Windows `Ctrl + Shift + R`）。
+
 ---
 
-## 8. 常见问题
+## 9. 常见问题
 
 | 现象 | 处理 |
 |---|---|
@@ -223,16 +265,20 @@ npx tsx --env-file=.env scripts/index-paper-pdfs.ts
 | Windows 提示 `npm 不是内部或外部命令` | Node 安装时没勾选 Add to PATH；重装 Node 或手动把安装目录加入 PATH |
 | PowerShell 提示 `npm.ps1 ... 禁止运行脚本` | 改用 `npm.cmd run setup:local`，或执行 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | macOS 提示 `请先安装 macOS 命令行开发工具` | 终端执行 `xcode-select --install`，装完重跑 |
-| `3000 端口已被其他服务占用` | 先关掉占用 3000 的程序（或重启电脑）再启动 |
-| 页面打不开 / 启动失败 | 看 `local-server.log`（第 6 节路径），再 `npm run start:local` |
+| 双击启动却打开旧页面 | 浏览器强制刷新；仍不对就 `npm run stop:local` 后再启动 |
+| 3000 端口被别的程序占用 | 关掉占用 3000 的程序再启动；如果占用者就是 MedReader，启动器会自动复用它 |
+| 页面打不开 / 启动失败 | 看 `local-server.log`（第 7 节路径），再 `npm run start:local` |
+| 构建很慢或失败 | 关闭其他吃内存的程序，确认磁盘至少剩 2 GB，再执行 `npm run build` |
 | 导入后一直解析失败 | 扫描版 PDF 需开云端解析（3.3）；或删掉该论文重新导入 |
 | 提示 `LLM API key 未配置` | 右上角「模型设置」重填 Key；确认账号有余额 |
+| CNS 开放题一直「评审中」 | 文本模型未配置或超时；到「模型设置」检查 Key 后重试 |
+| 做完 CNS 没看到封面 | 需要全部题目通过后才会进入成就页；刷新页面再试 |
 | 图表提问报错 | 单独配置「图像识别」Key（3.2） |
 | 想重来一次 | 停止服务，删掉系统数据目录和项目里的 `.env`，重跑 `npm run setup:local` |
 
 ---
 
-## 9. 卸载
+## 10. 卸载
 
 1. 双击「停止MedReader」；
 2. 删除项目目录 `Medreader`、系统数据目录、桌面两个快捷方式：
@@ -242,11 +288,11 @@ npx tsx --env-file=.env scripts/index-paper-pdfs.ts
 
 ---
 
-## 10. 隐私说明
+## 11. 隐私说明
 
-- PDF、账号、批注、数据库都只在本机；
-- 只有你主动点击分析 / 翻译 / 提问时，相关文本（或图表截图）才会发送到你在「模型设置」里选择的服务商；
-- 想完全不出本机，用 Ollama（3.4）；想完全离线阅读，不配 API 也能导入和看原文。
+- PDF、账号、批注、数据库、CNS 练习进度都只在本机；
+- 只有你主动点击分析 / 翻译 / 提问 / 提交开放题时，相关文本（或图表截图）才会发送到你在「模型设置」里选择的服务商；
+- 想完全不出本机，用 Ollama（3.4）；想完全离线阅读，不配 API 也能导入、看原文、做 CNS 的选择与读图题。
 
 ---
 
