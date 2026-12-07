@@ -86,9 +86,17 @@ async function start() {
   }
   try {
     writeFileSync(lock, String(process.pid));
-    if (ownsProcess(readPid())) return await waitUntilReady();
-    if (await responds()) throw new Error("3000 端口已被其他服务占用");
-    if (!existsSync(envPath) || !existsSync(server)) throw new Error("请先运行 npm run setup:local");
+    const pid = readPid();
+    if (pid && !alive(pid)) rmSync(pidFile, { force: true });
+    if (ownsProcess(pid)) return await waitUntilReady();
+    // 已经有服务（例如 npm run dev）占着 3000：直接复用，不要报错退出。
+    if (await responds()) {
+      console.log("3000 端口已有 MedReader 在运行，直接打开现有页面。");
+      return;
+    }
+    if (!existsSync(envPath) || !existsSync(server)) {
+      throw new Error("本地包还没构建：请先在项目目录运行 npm run build；日常开发直接用 npm run dev。");
+    }
     const native = prepareFolderTool(settings, state);
     const log = openSync(join(state, "local-server.log"), "a", 0o600);
     try {

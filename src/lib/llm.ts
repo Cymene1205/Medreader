@@ -58,6 +58,7 @@ export type LLMCallOptions = {
   json?: boolean;
   temperature?: number;
   maxTokens?: number;
+  signal?: AbortSignal;
   /** stop sequences */
   stop?: string[];
   /** When provided, the call will be recorded to the TokenUsage table for the
@@ -296,6 +297,7 @@ export async function callLLM(
   const url = `${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`;
   const res = await fetch(url, {
     method: "POST",
+    signal: opts.signal,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${cfg.apiKey}`,
@@ -524,7 +526,8 @@ export async function callVisionLLM(
     userId?: string | null;
     action: string;
     paperId?: string | null;
-  }
+  },
+  knowledgeContext?: string,
 ): Promise<string> {
   // Structured system prompt for figure reading
   const systemPrompt = `你是一位资深的科研论文图表解读助手。当用户给你一张科研图表（柱状图、折线图、流式细胞图、热图、Western Blot、免疫荧光、HE 染色、Kaplan-Meier 生存曲线、UMAP/t-SNE、火山图等）时，请严格按照以下四段式结构作答，每段使用清晰的中文小标题（用 **加粗** 标记）：
@@ -547,6 +550,8 @@ ${paperContext
 - 用一句中文话概括这张图最重要的发现。
 
 ${paperContext ? `\n以下是论文原文（供你做"结合原文解释"时参考）：\n"""\n${paperContext.slice(0, 8000)}\n"""` : ""}
+
+${knowledgeContext ? `\n${knowledgeContext}\n区别图片可见信息与知识库资料。引用知识库支持论断时，在论断后标注对应的【资料1】等编号，不编造出处。` : ""}
 
 回答风格要求：专业、准确、不啰嗦；中文为主，专业术语首次出现时附英文原词；如果图中信息不足以支撑某段，请诚实说明"图中未显示"。`;
 

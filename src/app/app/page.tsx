@@ -9,6 +9,7 @@ import { usePaperAnnotations } from "@/hooks/use-paper-annotations";
 import { useReadingProgress } from "@/hooks/use-reading-progress";
 import { fetchFolderPdf } from "@/lib/reading-folder-client";
 import { READER_HOME, paperLink } from "@/lib/reader-links";
+import { KNOWLEDGE_PATH } from "@/lib/knowledge/shared";
 import OutlinePanel, {
   type Outline,
   type OutlineChild,
@@ -107,7 +108,6 @@ export default function Home() {
   const [mineruStatus, setMineruStatus] = useState<string>("");
 
   const [selectedText, setSelectedText] = useState<string>("");
-  const [selectedBlockIdx, setSelectedBlockIdx] = useState<number | null>(null);
   const [selectionNonce, setSelectionNonce] = useState(0);
 
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
@@ -376,6 +376,7 @@ export default function Home() {
     const params = new URLSearchParams(window.location.search);
     const sharedId = params.get("paperId") || params.get("p");
     const annotationId = params.get("annotationId");
+    const sourcePage = Number(params.get("page"));
     console.log(`[shared] mount, URL paperId param = ${sharedId ? `"${sharedId}"` : "(none)"}`);
     if (!sharedId) {
       // No paperId in URL → this is a fresh visit, show the empty state
@@ -447,6 +448,9 @@ export default function Home() {
         }
         if (pdfBuf) {
           setFileData(pdfBuf);
+          if (Number.isSafeInteger(sourcePage) && sourcePage > 0) {
+            setJumpToPage({ pageIndex: sourcePage, nonce: Date.now() });
+          }
         }
         // Default to PDF view if we have the binary; otherwise blocks view
         if (pdfBuf) {
@@ -533,7 +537,6 @@ export default function Home() {
       setOutline(null);
       setOutlineError(null);
       setSelectedText("");
-      setSelectedBlockIdx(null);
       setAttachedImage(null);
       setActiveChildId(undefined);
       setPaperMarkdown(null);
@@ -857,16 +860,12 @@ export default function Home() {
   const onTextSelect = useCallback((text: string) => {
     setRightTab("translation");
     setSelectedText(text);
-    setSelectedBlockIdx(null);
     setSelectionNonce((n) => n + 1);
   }, []);
 
-  /** BlockReader paragraph click — fires translation + marks active block. */
-  const onParagraphClick = useCallback((text: string, blockIdx: number) => {
-    setRightTab("translation");
-    setSelectedText(text);
-    setSelectedBlockIdx(blockIdx);
-    setSelectionNonce((n) => n + 1);
+  const jumpToSourcePage = useCallback((page: number) => {
+    setActiveView("pdf");
+    setJumpToPage((last) => ({ pageIndex: page, nonce: (last?.nonce ?? 0) + 1 }));
   }, []);
 
   const onImageSelect = useCallback((b64: string) => {
@@ -928,6 +927,12 @@ export default function Home() {
         </Link>
 
         <div className="flex-1" />
+
+        <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-background hover:bg-background/10">
+          <Link href={KNOWLEDGE_PATH} aria-label="打开知识库" target="_blank" rel="noopener">
+            <BookOpen className="size-3.5" /> <span className="hidden sm:inline">知识库</span>
+          </Link>
+        </Button>
 
         {/* Upload stage indicator */}
         {(openingSavedPaper || (uploadStage !== "idle" && uploadStage !== "done")) && (
@@ -1309,7 +1314,7 @@ export default function Home() {
                     imagesDir={paperImagesDir}
                     loading={uploadStage === "parsing" || uploadStage === "uploading"}
                     statusMessage={mineruStatus}
-                    onParagraphClick={onParagraphClick}
+                    onParagraphClick={onTextSelect}
                     highlightToken={highlightToken}
                   />
                 </TabsContent>
@@ -1374,7 +1379,8 @@ export default function Home() {
                   <TabsContent forceMount value="translation" className="min-h-0 flex-1 data-[state=inactive]:hidden">
                     <TranslationPanel
                       selectedText={selectedText}
-                      selectedBlockIdx={selectedBlockIdx}
+                      paperId={paperId}
+                      onJumpToPage={jumpToSourcePage}
                       selectionNonce={selectionNonce}
                       llmHeaders={llmHeaders}
                     />
@@ -1404,6 +1410,7 @@ export default function Home() {
                     paperMarkdown={paperMarkdown || undefined}
                     paperText={paperText || undefined}
                     paperId={paperId}
+                    onJumpToPage={jumpToSourcePage}
                     llmHeaders={llmHeaders}
                     visionHeaders={visionHeaders}
                   />

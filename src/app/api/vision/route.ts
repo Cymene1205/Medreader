@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { resolveVisionConfig, callVisionLLM } from "@/lib/llm";
 import { checkAndIncrement } from "@/lib/quota";
+import { readerEvidence } from "@/lib/knowledge/search";
+import { citedAnswer } from "@/lib/knowledge/shared";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -10,7 +12,7 @@ export const maxDuration = 300;
 export async function POST(req: NextRequest) {
   try {
     const vcfg = resolveVisionConfig(req);
-    const { prompt, image, history, paperContext } = await req.json();
+    const { prompt, image, history, paperContext, paperId, selection } = await req.json();
     if (!image || typeof image !== "string") {
       return NextResponse.json(
         { error: "image (base64 data URL) is required" },
@@ -35,16 +37,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const question = typeof prompt === "string" && prompt.trim() ? prompt : "请按照四段式结构解读这张科研图表。";
+    const evidence = await readerEvidence(userId, typeof paperId === "string" ? paperId : null,
+      [question, typeof selection === "string" ? selection.slice(0, 1800) : ""].filter(Boolean).join("\n"));
     const result = await callVisionLLM(
       vcfg,
-      prompt || "请按照四段式结构解读这张科研图表。",
+      question,
       image,
-      Array.isArray(history) ? history : [],
+      Array.isArray(history) ? history.filter((message) => message && (message.role === "user" || message.role === "assistant") && typeof message.content === "string") : [],
       typeof paperContext === "string" ? paperContext : undefined,
-      { userId, action: "vision" }
+      { userId, action: "vision" },
+      evidence.prompt,
     );
 
-    return NextResponse.json({ answer: result });
+    const answer = citedAnswer(result, evidence.citations);
+    return NextResponse.json({ answer: answer.text, citations: answer.citations });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json({ error: msg }, { status: 500 });

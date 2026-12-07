@@ -27,6 +27,7 @@ model User {
   pdfAnnotations PdfAnnotation[]
   pdfIdentities PaperPdfIdentity[]
   readingProgress ReadingProgress[]
+  knowledgeDocuments KnowledgeDocument[]
 }
 
 model Account {
@@ -83,6 +84,7 @@ model Paper {
   pdfAnnotations PdfAnnotation[]
   pdfIdentity PaperPdfIdentity?
   readingProgress ReadingProgress[]
+  knowledgeDocument KnowledgeDocument?
 
   // Citation alignment JSON — array of { figureLabel, panels[], sentence, pageIndex, isSupp }
   // Built by src/lib/align-citations.ts after MinerU parse completes.
@@ -92,6 +94,49 @@ model Paper {
   // Replaces the old 6-dimension outline storage. See design doc / MedReader功能提示词_全文框架合并终版.md §4.2
   analysisJson  String?
 
+}
+
+model KnowledgeDocument {
+  id        String   @id
+  kind      String
+  title     String
+  sourceUrl String?
+  version   Int
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  originalText String?
+  termAliases  String?
+  paperId   String?  @unique
+  paper     Paper?   @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  chunks    KnowledgeChunk[]
+  updatedAt DateTime @updatedAt
+
+  @@index([kind, updatedAt])
+  @@index([ownerId, kind])
+}
+
+model KnowledgeChunk {
+  id           Int      @id @default(autoincrement())
+  documentId   String
+  document     KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  position     Int
+  heading      String?
+  page         Int?
+  text         String
+  embedding    String?
+  embeddingKey String?
+  terms        KnowledgeTerm[]
+
+  @@unique([documentId, position])
+}
+
+model KnowledgeTerm {
+  token   String
+  chunkId Int
+  chunk   KnowledgeChunk @relation(fields: [chunkId], references: [id], onDelete: Cascade)
+
+  @@id([token, chunkId])
+  @@index([chunkId])
 }
 
 model PaperPdfIdentity {
@@ -235,4 +280,73 @@ model TokenUsage {
   @@index([action, createdAt])
   @@index([provider, createdAt])
   @@index([createdAt])
+}
+
+// =====================================================================
+// MedReader · CNS 发表指南 —— Prisma 模型
+//
+// 用法：把下面 3 个 model 追加到 prisma/schema.prisma 末尾，
+//       然后执行 `npm run db:push`（只新增表，不改动已有表）。
+//
+// 刻意不为 CnsAttempt.userId 声明 relation：这样不需要改动 User 模型，
+// 升级时对既有库的侵入最小。用户删除时的级联清理可以后续再补。
+// =====================================================================
+
+model CnsCase {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  title          String
+  subtitle       String?
+  summary        String?
+  estimatedMinutes Int?
+  paperId        String?
+  journal        String?
+  sourceJson     String
+  backgroundJson String
+  stagesJson     String
+  questionsJson  String
+  tiersJson      String
+  questionCount  Int      @default(0)
+  status         String   @default("draft") // draft | review | published
+  version        Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  attempts       CnsAttempt[]
+
+  @@index([status, updatedAt])
+}
+
+model CnsAttempt {
+  id             String   @id @default(cuid())
+  userId         String
+  caseId         String
+  caseRef        CnsCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  stateJson      String   @default("{}")
+  answeredCount  Int      @default(0)
+  firstPassCount Int      @default(0)
+  accuracy       Int?
+  tier           String?
+  startedAt      DateTime @default(now())
+  finishedAt     DateTime?
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, caseId])
+  @@index([userId])
+  @@index([caseId])
+}
+
+model CnsQuestionEvent {
+  id        String   @id @default(cuid())
+  attemptId String
+  caseId    String
+  qId       String
+  chosen    String?
+  correct   Boolean
+  attemptNo Int
+  ms        Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([caseId, qId])
+  @@index([attemptId])
 }

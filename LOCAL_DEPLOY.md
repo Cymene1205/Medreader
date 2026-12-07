@@ -16,7 +16,7 @@
 npm run setup:local
 ```
 
-安装完成后双击桌面「启动MedReader」。快捷方式打开登录入口；登录后是「文献」「批注」「工作台」三个入口，已有会话会直接进入阅读首页。首页的「了解项目」打开原来的介绍页。
+安装完成后双击桌面「启动MedReader」。快捷方式打开登录入口；登录后可从阅读首页进入「文献」「批注」「知识库」和「工作台」。已有会话会直接进入阅读首页。首页的「了解项目」打开原来的介绍页。
 
 新安装在桌面创建 `MedReader 文献`，并将数据库和导入副本存到 `~/Library/Application Support/MedReader`。已有安装使用原 `.env` 的设置。也可按下文手动初始化。
 
@@ -64,7 +64,7 @@ Windows 10/11 使用同一套命令：安装 Node.js 22.13+ 和 Git 后，在 Po
 
 ## 已有部署升级
 
-此前版本新增 Paper.parseMessage 字段。从旧版升级时，已有数据库应先备份，再同步结构，不能只替换 JavaScript：
+知识库使用资料、检索片段及词项索引表。自助添加资料还需要保存账号归属和原文。从旧版升级时，先备份已有数据库，再按以下步骤同步结构：
 
 ```sh
 git pull --ff-only
@@ -77,6 +77,14 @@ npm run build
 确认同步成功后重启本地服务。Docker 的启动命令已经会运行 `prisma db push`，升级时重新构建并启动容器即可。备份方法及服务器配置见 [DEPLOY.md](DEPLOY.md)。不要加 `--accept-data-loss`，若 Prisma 提示数据丢失风险，先检查数据库和结构差异。
 
 `index-paper-pdfs.ts` 会识别已有账号下的原 PDF，供「继续阅读」匹配。若以前重复导入过同一个文件，会优先关联已有分析的记录，历史链接仍可打开各自的记录。
+
+### 知识库与工作台引用
+
+PDF 解析完成后自动加入知识库。旧论文在打开知识库或工作台检索时从已保存的解析结果补建索引。知识库内可以按词条、参考资料或论文检索，论文的资料详情支持下载 Markdown。工作台会将相关片段交给配置的模型生成带引用的回答，翻译的参考资料显示在译文下方。
+
+登录后可在「知识库 → 添加资料」新建词条、粘贴资料正文或导入 UTF-8 编码的 Markdown 和 TXT 文件。「我添加的」汇总个人资料，工作台仅在本人账号的检索范围内引用。程序也可在已登录会话中通过 `POST /api/knowledge` 提交 JSON。词条用 `kind: "dictionary"`、`term`、`translation`，可选 `aliases` 数组和 `definition`。参考资料用 `kind: "reference"`、`title`、`content`，可选 `sourceUrl`。成功返回 `201`、资料 `id` 和可打开的 `href`。
+
+默认使用 SQLite 全文索引和中英文术语匹配。要启用向量检索，可在本机 `.env` 中设置 `KNOWLEDGE_EMBEDDING_URL`（兼容 OpenAI Embeddings 的完整接口地址）和 `KNOWLEDGE_EMBEDDING_MODEL`，按提供方要求设置 `KNOWLEDGE_EMBEDDING_API_KEY`，然后重启。启用后，查询和检索范围内待计算的文本片段会发送到该地址，本地保存向量以便后续复用。
 
 ## 与 v0.3.0 的差异
 

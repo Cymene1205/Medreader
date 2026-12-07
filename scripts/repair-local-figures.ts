@@ -3,6 +3,7 @@ import { parseLocalPdf } from '../src/lib/pdf-local';
 import { markdownToPlainText } from '../src/lib/mineru';
 import { extractAndStoreFigures } from '../src/lib/extract-figures';
 import { buildCitationsAndStore } from '../src/lib/align-citations';
+import { indexPaperKnowledge } from '../src/lib/knowledge/indexing';
 
 async function main() {
   const ids=process.argv.slice(2);
@@ -19,6 +20,7 @@ async function main() {
     const count=await extractAndStoreFigures(id,result.blocks.filter(b=>b.type==='image'),result.imagesDir);
     await buildCitationsAndStore(id);
     await db.paper.update({where:{id},data:{parseStatus:"done"}});
+    await indexPaperKnowledge(id, true);
     console.log({id,title:paper.title,pages:result.pageCount,figures:count,source:'local-pdf-page'});
   }
 }

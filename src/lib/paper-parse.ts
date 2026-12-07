@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { indexPaperKnowledge } from "@/lib/knowledge/indexing";
 import { parseWithMinerU, markdownToPlainText } from "@/lib/mineru";
 
 const state = globalThis as typeof globalThis & { medreaderJobs?: Map<string, Promise<void>> };
@@ -121,4 +122,7 @@ async function parsePdfBackground(paperId: string, filePath: string, batchId?: s
       }
     }
   }
+  await indexPaperKnowledge(paperId, true).catch((error) => {
+    console.warn(`[knowledge] failed to index ${paperId}:`, error);
+  });
 }

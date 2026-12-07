@@ -1,0 +1,2175 @@
+{
+  "schemaVersion": 1,
+  "version": 4,
+  "slug": "case-07-mechanical-load",
+  "title": "案例一｜一个不寻常的器官",
+  "subtitle": "从现象到机制的研究设计训练",
+  "summary": "从心脏肿瘤的少见现象出发，先提出可检验的问题，再分别建立表型与机制证据，最后回到成稿和审稿。",
+  "estimatedMinutes": 60,
+  "quick": {
+    "estimatedMinutes": 12,
+    "questionIds": [
+      "Q0-open",
+      "Q0-B",
+      "Q2",
+      "D2",
+      "Q13",
+      "D4",
+      "L2"
+    ],
+    "reflectionIds": [
+      "L2"
+    ]
+  },
+  "source": {
+    "journal": "Science",
+    "year": 2026,
+    "volume": "392(6796):eads9412",
+    "doi": "10.1126/science.ads9412",
+    "title": "Mechanical load inhibits cancer growth in mouse and human hearts",
+    "authors": "Ciucci G, Lorizio D, Loffredo FS, Zacchigna S, et al.",
+    "correction": "2026-05-19 更正：Fig 3A 图像重复，已替换",
+    "cover": {
+      "src": "/cns/case-07/achievement-cover.webp",
+      "alt": "深蓝背景中，琥珀色纤维穿过一枚朱红色玻璃心脏雕塑"
+    }
+  },
+  "background": {
+    "blocks": [
+      {
+        "label": "现象 A",
+        "text": "心脏几乎不得癌症。原发性心脏肿瘤极其罕见；转移性心脏肿瘤在晚期肿瘤尸检中可见（不同瘤种约 1%–15%），但相对于心脏巨大的血流量与血管床面积，这个比例异常低。"
+      },
+      {
+        "label": "现象 B",
+        "text": "当肿瘤确实转移到心脏时，心肌内的病灶往往比同一患者肝、肺、淋巴结的病灶更小，也更少侵透心肌。"
+      },
+      {
+        "label": "现象 C",
+        "text": "心衰患者植入左心室辅助装置（LVAD）后，左室被“卸负荷”，心肌细胞重新进入细胞周期、出现增殖标志。"
+      },
+      {
+        "label": "现象 D",
+        "text": "哺乳动物心肌细胞在出生后一周内退出细胞周期；出生后心室压力负荷骤增，被认为是其失去增殖能力的原因之一。"
+      },
+      {
+        "label": "已知",
+        "text": "机械力可通过 LINC 复合体（nesprin / SUN）、YAP/TAZ、细胞骨架张力、染色质重塑等途径改变细胞的增殖与分化状态。"
+      }
+    ],
+    "paradox": "心脏是再生能力最差的器官，却也是最不长癌的器官。这两件事，会不会共享同一个上游原因？"
+  },
+  "stages": [
+    {
+      "id": "idea",
+      "label": "提问 · 从背景提出研究问题",
+      "caption": "先写下自己的问题，再核对它能否被检验。"
+    },
+    {
+      "id": "pilot",
+      "label": "表型论证 · 观察与建模",
+      "caption": "核对临床观察，建立可以比较的动物模型。"
+    },
+    {
+      "id": "results",
+      "label": "表型论证 · 干预与排除",
+      "caption": "对照负荷干预与人源结果，判断表型证据的边界。"
+    },
+    {
+      "id": "omics",
+      "label": "机制论证 · 筛选线索",
+      "caption": "从人源样本和组学比较寻找下一步要验证的线索。"
+    },
+    {
+      "id": "mechanism",
+      "label": "机制论证 · 验证下游机制",
+      "caption": "用可及性、组蛋白标记与干预结果检验推断。"
+    },
+    {
+      "id": "mechanism-sensor",
+      "label": "机制论证 · 寻找上游感受器",
+      "caption": "比较候选分子和对照，判断因果链哪些环节证据更强。"
+    },
+    {
+      "id": "writing",
+      "label": "总结 · 整理证据与机制图",
+      "caption": "把模型、方法和发现连成可解释的证据链。"
+    },
+    {
+      "id": "review",
+      "label": "总结 · 评估创新与局限",
+      "caption": "站在审稿人的角度区分已有结论、局限和后续问题。"
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q0-open",
+      "grading": "reflection",
+      "stage": "idea",
+      "kind": "short_answer",
+      "title": "先写出你自己的研究问题",
+      "lead": "从背景里选一个你想解释的现象。点明你想比较的条件、要测的结果，以及什么观察会推翻你的预期。",
+      "embed": "",
+      "data": "",
+      "stem": "把你的研究问题写成一句话。可以从动物、细胞或临床样本切入。",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "示例：在肿瘤细胞来源相同的条件下，心脏机械负荷的变化是否会改变后续肿瘤细胞的增长？",
+      "teach": "自查你的问题是否说清了可比较的条件、可测量的结果，以及可能否定预期的结果。允许提出不同方向的问题。",
+      "newFlaw": "",
+      "note": "收上来后，把学生的问题按 A–D 的层级归类，现场做一次“问题升级”改写：把“某某有什么特点”改写成“是否由 X 导致 Y”。这是本课第一次形成性评价。",
+      "rubric": []
+    },
+    {
+      "id": "Q0-A",
+      "stage": "idea",
+      "kind": "single_choice",
+      "title": "你想问哪个问题？",
+      "lead": "背景简报读完后，你手里有三个事实：心脏血供极其丰富却极少长癌；心肌细胞出生后一周内退出细胞周期；LVAD 卸负荷后心肌细胞重新出现增殖标志。",
+      "embed": "同一个现象，可以被问成很多不同层级的问题。问题的层级，决定了研究的层级。",
+      "data": "",
+      "stem": "下列五个科学问题，你会选哪一个作为一项研究的核心问题？",
+      "options": [
+        {
+          "key": "A",
+          "text": "心脏转移瘤在尸检中的发生率、瘤种来源与解剖分布是什么？（病理 / 流行病学）"
+        },
+        {
+          "key": "B",
+          "text": "如何用影像学早期识别心脏转移、避免漏诊？（临床影像）"
+        },
+        {
+          "key": "C",
+          "text": "心脏转移患者应该手术、化疗还是保守治疗？（肿瘤内科）"
+        },
+        {
+          "key": "D",
+          "text": "心脏转移灶的基因表达谱与颅外病灶有什么不同？（组学描述）"
+        },
+        {
+          "key": "E",
+          "text": "为什么血供如此丰富的心脏，却极少发生癌症？（机制 / 因果）"
+        }
+      ],
+      "why": {
+        "A": "发生率、瘤种来源与分布适合描述现象。",
+        "B": "这个问题聚焦诊断准确性。",
+        "C": "这个问题比较临床治疗策略。",
+        "D": "组学差异能提供线索，仍需另一层因果检验。"
+      },
+      "answer": "E",
+      "reference": "",
+      "teach": "区分“描述—相关—因果”三个层级。A–D 不是差问题，它们是 E 的基础设施；真正拉开层级的不是临床 vs 基础，而是：你的问题是在描述差异，还是在解释差异。",
+      "newFlaw": "E 太大，无法直接检验。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q0-B",
+      "stage": "idea",
+      "kind": "single_choice",
+      "title": "把“为什么”变成“可检验的”",
+      "lead": "研究从“为什么心脏很少出现肿瘤？”出发。要把这个问题变成一项可执行的实验，先要确定可以比较的条件。",
+      "embed": "从“为什么”到“是否由 X 导致”，是科研设计的分水岭。",
+      "data": "",
+      "stem": "要把它变成可执行的研究，必须补上什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "一个可操纵的自变量"
+        },
+        {
+          "key": "B",
+          "text": "更大的样本量"
+        },
+        {
+          "key": "C",
+          "text": "更先进的组学技术"
+        },
+        {
+          "key": "D",
+          "text": "更有名的合作者"
+        }
+      ],
+      "why": {},
+      "answer": "A",
+      "reference": "",
+      "teach": "可检验的问题 = 一个自变量 + 一个因变量 + 一个可证伪的预测。本文补上的自变量，就是“机械负荷”——它可以被加，也可以被卸。",
+      "newFlaw": "有了自变量，还要判断它值不值得追。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q0-C",
+      "stage": "idea",
+      "kind": "single_choice",
+      "title": "四个版本，排序",
+      "lead": "补上自变量之后，问题就有了“版本”。",
+      "embed": "",
+      "data": "",
+      "stem": "下面四个版本，按“从描述到因果”排序，并指出哪一个最接近正刊的核心问题。",
+      "options": [
+        {
+          "key": "A",
+          "text": "心脏转移瘤的临床与病理特征分析"
+        },
+        {
+          "key": "B",
+          "text": "心脏微环境与肿瘤生长的相关性研究"
+        },
+        {
+          "key": "C",
+          "text": "机械负荷是否决定心肌内癌细胞的增殖命运？"
+        },
+        {
+          "key": "D",
+          "text": "心脏能否被改造成一个“抗癌器官”？"
+        }
+      ],
+      "why": {},
+      "answer": "C",
+      "reference": "A（描述）→ B（相关）→ C（因果）；C 最接近正刊；D 是愿景，不是问题",
+      "teach": "D 看起来最宏大，但它不可检验、没有自变量、也没有边界——宏大不等于高级，可检验才高级。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q1",
+      "stage": "pilot",
+      "kind": "single_choice",
+      "title": "为什么要先看临床",
+      "lead": "你要研究的问题是：机械负荷是否决定心肌内癌细胞的增殖命运。但在建任何模型之前，先问一句——这个现象是真的吗？",
+      "embed": "",
+      "data": "",
+      "stem": "你观察到“心脏极少长癌”，下一步最该做什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "直接建小鼠模型，看心内注射后肿瘤长不长"
+        },
+        {
+          "key": "B",
+          "text": "先用临床与尸检标本确认现象是否普遍，并找到“其他部位有转移、心脏却没有”的病例"
+        },
+        {
+          "key": "C",
+          "text": "先做细胞实验，看心肌细胞能否抑制癌细胞"
+        },
+        {
+          "key": "D",
+          "text": "先做全基因组测序"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "任何研究的第一步，都是确认“现象”是真的。临床对照不解释“为什么”，但它确立“有这回事”——没有这一步，后面所有实验都建在沙子上。",
+      "newFlaw": "临床只能告诉你“不一样”，不能告诉你“为什么”。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q2",
+      "stage": "pilot",
+      "kind": "single_choice",
+      "title": "对照的本质是什么",
+      "lead": "你决定用临床标本。但“心脏转移少”有两种完全不同的解释：① 心脏环境不允许肿瘤长；② 这些肿瘤本来就不爱往心脏转移。",
+      "embed": "要区分这两种解释，你需要一个能“只让一个变量变”的对照。",
+      "data": "",
+      "stem": "对照必须固定什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "固定细胞类型，只让器官变"
+        },
+        {
+          "key": "B",
+          "text": "固定肿瘤与个体，只让“部位”变"
+        },
+        {
+          "key": "C",
+          "text": "固定器官，只让患者变"
+        },
+        {
+          "key": "D",
+          "text": "固定时间，只让剂量变"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "对照的本质只有一句话：固定其他变量，只让一个变量变。同一患者、同一肿瘤、不同部位——“肿瘤的转移能力”被固定住，剩下的差异只能归给“部位”。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q3",
+      "stage": "pilot",
+      "kind": "single_choice",
+      "title": "具体取哪组组织",
+      "lead": "所以你需要的是“同一患者、同一肿瘤、不同部位”的对照。",
+      "embed": "",
+      "data": "",
+      "stem": "具体取哪组组织？",
+      "options": [
+        {
+          "key": "A",
+          "text": "心脏转移灶 vs 同一患者的正常心肌"
+        },
+        {
+          "key": "B",
+          "text": "心脏转移灶 vs 同一患者的原发灶与颅外转移灶"
+        },
+        {
+          "key": "C",
+          "text": "心脏转移灶 vs 其他患者的心脏转移灶"
+        },
+        {
+          "key": "D",
+          "text": "心脏转移灶 vs 同一心脏内的心包脂肪转移灶"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "正常心肌不是没用：它可以做背景扣除，但不应当作主对照。",
+      "newFlaw": "临床对照只能建立相关。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q4",
+      "stage": "pilot",
+      "kind": "single_choice",
+      "title": "临床给了什么，没给什么",
+      "lead": "你有了一个漂亮的对照设计。但它只能告诉你“心脏里的肿瘤和别处不一样”，不能告诉你“为什么”。",
+      "embed": "",
+      "data": "",
+      "stem": "临床对照能给你什么、不能给你什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "给了因果，没给相关"
+        },
+        {
+          "key": "B",
+          "text": "给了相关，没给因果——因为你不能操纵“负荷”"
+        },
+        {
+          "key": "C",
+          "text": "什么都给不了"
+        },
+        {
+          "key": "D",
+          "text": "给了机制"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "观察性研究只能建立关联；要建立因果，必须操纵自变量。这就是为什么下一步必须进动物——不是为了“更像体内”，而是为了“能动手改”。",
+      "newFlaw": "要操纵，就得先有模型。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q5",
+      "stage": "pilot",
+      "kind": "single_choice",
+      "title": "进动物，先现象还是先因果",
+      "lead": "要操纵，就得进动物。但第一件事是操纵负荷，还是先确认“心脏真的不长瘤”？",
+      "embed": "",
+      "data": "",
+      "stem": "进动物后，第一步最合理的是？",
+      "options": [
+        {
+          "key": "A",
+          "text": "直接做异位心脏移植，操纵负荷看肿瘤变化"
+        },
+        {
+          "key": "B",
+          "text": "用 AAV9-Cre 遗传模型，确认“内源致癌事件也不足以让心脏成瘤”"
+        },
+        {
+          "key": "C",
+          "text": "先做工程心肌（EHT）"
+        },
+        {
+          "key": "D",
+          "text": "先做组学"
+        }
+      ],
+      "why": {
+        "C": "D：跳过现象确认。"
+      },
+      "answer": "B",
+      "reference": "",
+      "teach": "顺序即论证：先证现象，再证因果。若心脏本来就会自发长瘤，“负荷”就无从谈起。",
+      "newFlaw": "遗传模型只能证明“心脏抗致癌事件”，不能归因于负荷。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "D1",
+      "stage": "pilot",
+      "kind": "data_choice",
+      "title": "读图：同一模型的心脏与其他组织",
+      "lead": "先看 B 确认模型设计，再在 C 中逐列对照同一只小鼠的 Heart 和 Tumor 切片。星号标出高倍图中可见的正常骨骼肌纤维。",
+      "embed": "",
+      "data": "",
+      "stem": "仅依据图 B、C，哪一项最有证据支持？",
+      "options": [
+        {
+          "key": "A",
+          "text": "图中直接证明心脏未发生基因重组"
+        },
+        {
+          "key": "B",
+          "text": "所示小鼠的其他部位形成肿瘤，展示的心脏切片未见同类肿瘤"
+        },
+        {
+          "key": "C",
+          "text": "图 C 能用来定量比较各组织的病毒感染效率"
+        },
+        {
+          "key": "D",
+          "text": "图 B、C 已确定机械负荷是差异的原因"
+        }
+      ],
+      "why": {
+        "A": "重组需要直接检测。",
+        "C": "切片展示组织学，不能衡量感染效率。",
+        "D": "图中没有直接操纵负荷。"
+      },
+      "answer": "B",
+      "reference": "",
+      "teach": "C 显示了所列小鼠心脏与其他组织的组织学差异。不同组织的重组程度需要独立检测，机械负荷是否造成这一差异还需操纵负荷来检验。",
+      "newFlaw": "组织学对照提示组织差异。下一步需要直接检验负荷能否改变肿瘤生长。",
+      "note": "",
+      "rubric": [],
+      "image": {
+        "src": "/cns/case-07/fig-1bc.jpg",
+        "caption": "Fig. 1B–C · PDF 第 3 页"
+      },
+      "evidence": [
+        {
+          "label": "Science 原文 · Fig. 1B–C",
+          "href": "https://www.science.org/doi/10.1126/science.ads9412#:~:text=Fig.%201.%20Mechanical%20load%20controls",
+          "paperPage": 3
+        }
+      ]
+    },
+    {
+      "id": "Q6",
+      "stage": "results",
+      "kind": "single_choice",
+      "title": "遗传模型的缺陷",
+      "lead": "现象确认了：心脏能发生重组，却不成瘤。但你能说这是“负荷”造成的吗？",
+      "embed": "",
+      "data": "",
+      "stem": "这个模型的缺陷是什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "样本量太小"
+        },
+        {
+          "key": "B",
+          "text": "只证明“心脏抗这两个致癌事件”，不能归因于负荷"
+        },
+        {
+          "key": "C",
+          "text": "小鼠品系不合适"
+        },
+        {
+          "key": "D",
+          "text": "无法做病理"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "",
+      "newFlaw": "需要一个“有负荷 vs 无负荷”的比较。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q7",
+      "stage": "results",
+      "kind": "single_choice",
+      "title": "怎么操纵负荷",
+      "lead": "要归因，必须让同一个心脏在“有负荷”和“无负荷”下比较。",
+      "embed": "",
+      "data": "",
+      "stem": "选哪种造模方式？",
+      "options": [
+        {
+          "key": "A",
+          "text": "让小鼠跑轮（增加运动负荷）"
+        },
+        {
+          "key": "B",
+          "text": "主动脉缩窄（TAC，压力过负荷）"
+        },
+        {
+          "key": "C",
+          "text": "异位心脏移植（颈部，左室不射血）"
+        },
+        {
+          "key": "D",
+          "text": "结扎冠状动脉"
+        }
+      ],
+      "why": {},
+      "answer": "C",
+      "reference": "",
+      "teach": "只有“卸负荷 + 冠脉灌注保留”的模型，才能把力学与其他因素尽量分开。",
+      "newFlaw": "移植心同时被改了灌注、神经与炎症状态。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "D2",
+      "evidence": [
+        {
+          "label": "Science 原文 · Fig. 1E–G",
+          "href": "https://www.science.org/doi/10.1126/science.ads9412#:~:text=Fig.%201.%20Mechanical%20load%20controls",
+          "paperPage": 3
+        }
+      ],
+      "stage": "results",
+      "kind": "data_choice",
+      "title": "读图：早期植入与后续增长",
+      "lead": "E 展示各时间点的组织切片。先用 G 比较第 3 天的 GFP⁺ 细胞数，再用 F 比较各时间点的 GFP⁺ 面积。黑色是负荷组，灰色是卸负荷组。",
+      "embed": "",
+      "data": "",
+      "stem": "这组数据直接支持哪一句？",
+      "options": [
+        {
+          "key": "A",
+          "text": "机械负荷抑制癌细胞增殖"
+        },
+        {
+          "key": "B",
+          "text": "第 3 天未检出明显的植入细胞数差异，随后肿瘤占据面积出现差异"
+        },
+        {
+          "key": "C",
+          "text": "卸负荷减少癌细胞死亡"
+        },
+        {
+          "key": "D",
+          "text": "差异由手术失败造成"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "G 在所测的第 3 天未检出明显的细胞数差异，F 显示了后续占据面积的差异。增殖标记在 Fig. 1H–I，凋亡也需要独立指标。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [],
+      "image": {
+        "src": "/cns/case-07/fig-1eg.jpg",
+        "caption": "Fig. 1E–G · PDF 第 3 页"
+      }
+    },
+    {
+      "id": "D3",
+      "stage": "results",
+      "kind": "data_choice",
+      "title": "练习：四个增殖标记",
+      "lead": "你要判断“生长差异”是不是“增殖差异”，先要弄清每个标记到底标了什么。",
+      "embed": "",
+      "data": "EdU：S 期 DNA 合成；Ki67：G1/S/G2/M 全周期（G0 阴性）；pHH3-Ser10：late G2/M；AURKB 中体：胞质分裂。观察到 Ki67⁺ 增加，但 pHH3⁺ 不变。",
+      "stem": "最可能的解释是？",
+      "options": [
+        {
+          "key": "A",
+          "text": "周期活跃的细胞比例可能增加，现有指标还不足以判断分裂进程"
+        },
+        {
+          "key": "B",
+          "text": "细胞凋亡增加"
+        },
+        {
+          "key": "C",
+          "text": "标记失效"
+        },
+        {
+          "key": "D",
+          "text": "细胞周期缩短"
+        }
+      ],
+      "why": {},
+      "answer": "A",
+      "reference": "",
+      "teach": "Ki67 与 pHH3 的覆盖阶段不同。一次取样中两者变化不一致，无法确认细胞停滞在哪一阶段。要检验分裂进程，需要时间序列或其他分裂指标。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q8",
+      "stage": "results",
+      "kind": "single_choice",
+      "title": "HHT 的缺陷",
+      "lead": "数据很漂亮。但移植心同时被改了灌注方式（冠脉逆行灌注）、神经支配，还带了异物炎症。",
+      "embed": "",
+      "data": "",
+      "stem": "HHT 的缺陷是什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "手术死亡率高、样本小"
+        },
+        {
+          "key": "B",
+          "text": "灌注方式、神经支配、炎症反应与力学共变"
+        },
+        {
+          "key": "C",
+          "text": "小鼠心脏太小，难注射"
+        },
+        {
+          "key": "D",
+          "text": "移植心会萎缩，不能长期观察"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "",
+      "newFlaw": "需要一套“除力学外一切可控”的体系。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q9",
+      "stage": "results",
+      "kind": "single_choice",
+      "title": "为弥补 HHT，做什么",
+      "lead": "你需要一个模型：能加负荷、能卸负荷、没有手术和免疫混杂。",
+      "embed": "",
+      "data": "",
+      "stem": "做什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "把样本量加到 n=20"
+        },
+        {
+          "key": "B",
+          "text": "用免疫缺陷鼠重做 HHT"
+        },
+        {
+          "key": "C",
+          "text": "用可调负荷 EHT（体外、力学可控、可加可卸）"
+        },
+        {
+          "key": "D",
+          "text": "做 TAC 过负荷"
+        }
+      ],
+      "why": {},
+      "answer": "C",
+      "reference": "",
+      "teach": "只有 EHT 同时做到“可控、可加可卸、无手术混杂”。",
+      "newFlaw": "体外组织里，营养也随搏动被消耗。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q10",
+      "stage": "results",
+      "kind": "single_choice",
+      "title": "EHT 留下的最大疑问",
+      "lead": "EHT 里有负荷了。但搏动的心肌在持续耗能——肿瘤少，会不会只是“抢不到营养”？",
+      "embed": "",
+      "data": "",
+      "stem": "EHT 留下的最大疑问是什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "是力学，还是搏动组织把营养抢走了"
+        },
+        {
+          "key": "B",
+          "text": "EHT 到底会不会跳"
+        },
+        {
+          "key": "C",
+          "text": "能不能做免疫染色"
+        },
+        {
+          "key": "D",
+          "text": "能不能加负荷"
+        }
+      ],
+      "why": {},
+      "answer": "A",
+      "reference": "",
+      "teach": "",
+      "newFlaw": "即使排除营养，还要知道是“哪种力”。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q11",
+      "stage": "results",
+      "kind": "single_choice",
+      "title": "同时回答两个问题",
+      "lead": "你要一个方案，同时排除“营养”、锁定“力型”。",
+      "embed": "",
+      "data": "",
+      "stem": "怎么做？",
+      "options": [
+        {
+          "key": "A",
+          "text": "换成人心肌细胞"
+        },
+        {
+          "key": "B",
+          "text": "上清互换 + 与 180 bpm 起搏心肌细胞共培养测葡萄糖摄取；同时在 EHT 内做空间梯度 + 力学模拟"
+        },
+        {
+          "key": "C",
+          "text": "提高 EdU 浓度"
+        },
+        {
+          "key": "D",
+          "text": "改用 3D 生物打印"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "一个方案同时完成两件事：排除可溶营养差异、锁定压应力而非牵张。",
+      "newFlaw": "仍是鼠源体系。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "D6",
+      "stage": "results",
+      "kind": "data_choice",
+      "title": "读图：搏动与静止组织中的癌细胞",
+      "lead": "G 是工程化心肌组织（EHT）截面。绿色表示 GFP⁺ 癌细胞。H 的纵轴是单位面积内的 GFP⁺ 细胞数。",
+      "embed": "",
+      "data": "",
+      "stem": "同时看 G 的空间分布和 H 的定量，下面哪项结论最严谨？",
+      "options": [
+        {
+          "key": "A",
+          "text": "H 直接测出了搏动组织内外层的静水压"
+        },
+        {
+          "key": "B",
+          "text": "搏动组的 GFP⁺ 细胞密度较低，代表性截面同时显示更多细胞分布于外缘"
+        },
+        {
+          "key": "C",
+          "text": "两组的总体密度一样，只是位置发生变化"
+        },
+        {
+          "key": "D",
+          "text": "图中可以确定内层发生了缺氧性坏死"
+        }
+      ],
+      "why": {
+        "A": "H 的纵轴是细胞密度。",
+        "C": "请同时核对 H 的统计结果。",
+        "D": "图中没有缺氧或坏死的直接读数。"
+      },
+      "answer": "B",
+      "reference": "",
+      "teach": "G 的代表性截面显示，搏动组织中的癌细胞更多分布在外缘；H 量化的是整体截面密度。压力梯度另见补充图 S8，本图还不能单独量化或确认它是分布差异的原因。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [],
+      "image": {
+        "src": "/cns/case-07/fig-2gh.jpg",
+        "caption": "Fig. 2G–H · PDF 第 5 页"
+      },
+      "evidence": [
+        {
+          "label": "Science 原文 · Fig. 2G–H",
+          "href": "https://www.science.org/doi/10.1126/science.ads9412#:~:text=Fig.%202.%20Mechanical%20load%20controls",
+          "paperPage": 5
+        }
+      ]
+    },
+    {
+      "id": "Q12",
+      "stage": "results",
+      "kind": "single_choice",
+      "title": "EHT 之后还缺什么",
+      "lead": "现在你有三组证据：体内卸负荷、体外双向调控、空间梯度。但所有细胞都是鼠源。",
+      "embed": "",
+      "data": "",
+      "stem": "这套证据的缺陷是什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "统计方法不对"
+        },
+        {
+          "key": "B",
+          "text": "物种与年龄不匹配，结论不能直接推及人"
+        },
+        {
+          "key": "C",
+          "text": "细胞系太少"
+        },
+        {
+          "key": "D",
+          "text": "没有做双盲"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "",
+      "newFlaw": "需要人源证据。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "Q13",
+      "evidence": [
+        {
+          "label": "Science 原文 · Fig. 3（含更正版 Fig. 3A）",
+          "href": "https://www.science.org/doi/10.1126/science.ads9412#:~:text=Fig.%203."
+        }
+      ],
+      "stage": "results",
+      "kind": "single_choice",
+      "title": "回到人",
+      "lead": "你需要在人身上验证：心脏里的肿瘤，真的和别处不一样吗？",
+      "embed": "",
+      "data": "",
+      "stem": "怎么补？",
+      "options": [
+        {
+          "key": "A",
+          "text": "再做一次小鼠"
+        },
+        {
+          "key": "B",
+          "text": "人源空间转录组：同一患者的心脏转移 vs 颅外病灶"
+        },
+        {
+          "key": "C",
+          "text": "纯细胞系体外实验"
+        },
+        {
+          "key": "D",
+          "text": "直接上临床试验"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "这一步是全文的铰链：它同时完成两件事——验证现象在人身上成立，并为机制提供入口。第一幕到此收束，第二幕从此开始。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "N1",
+      "stage": "omics",
+      "kind": "single_choice",
+      "title": "机制怎么开始筛查",
+      "lead": "你决定用人源样本补物种缺陷。但人源样本只给你“差异”，不会自动给你“机制”——你面前会有几千个差异基因。",
+      "embed": "第一个决策不是技术，而是策略。",
+      "data": "",
+      "stem": "第一步怎么找？",
+      "options": [
+        {
+          "key": "A",
+          "text": "查文献，挑出最热门的 3 条机械转导通路（YAP/TAZ、Piezo1/2、integrin-FAK），逐个验证"
+        },
+        {
+          "key": "B",
+          "text": "做一次无偏的全转录组测量，让数据指定候选"
+        },
+        {
+          "key": "C",
+          "text": "先做免疫组化，看已知机械转导蛋白是否高表达"
+        },
+        {
+          "key": "D",
+          "text": "先做药物筛选，看哪个化合物能逆转表型"
+        },
+        {
+          "key": "E",
+          "text": "直接做全基因组 CRISPR 筛选"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "四类典型错误：候选法（A/C）、目标错位（D）、通量不可行（E）。它们分别对应科研里四种最常见的判断失误：被框架锁死、目标错位、无视通量、混淆相关与因果。",
+      "newFlaw": "无偏“筛什么”还没定。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "N2",
+      "stage": "omics",
+      "kind": "single_choice",
+      "title": "第一轮筛哪一层",
+      "lead": "你选了无偏。但“无偏”不等于“随便测”。",
+      "embed": "基因组、转录组、蛋白组、表观组、代谢组——测哪一层，决定你能看见什么。测错层，等于用望远镜听声音。",
+      "data": "",
+      "stem": "第一轮筛哪一层？",
+      "options": [
+        {
+          "key": "A",
+          "text": "转录组"
+        },
+        {
+          "key": "B",
+          "text": "蛋白质组"
+        },
+        {
+          "key": "C",
+          "text": "表观组（ATAC / ChIP-seq）"
+        },
+        {
+          "key": "D",
+          "text": "代谢组"
+        }
+      ],
+      "why": {},
+      "answer": "A",
+      "reference": "",
+      "teach": "转录组最全面、成本最低，能捕捉任何上游机制的下游后果；表观组要等“有染色质假设”之后；蛋白组通量低、FFPE 难；代谢组离增殖表型太远。",
+      "newFlaw": "转录组只给“哪些基因变了”，不给方向。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "N3",
+      "stage": "omics",
+      "kind": "single_choice",
+      "title": "第二轮由谁定",
+      "lead": "第一轮结果出来了，富集排第一的是“histone demethylation”。但富集只是统计信号，不是机制。",
+      "embed": "",
+      "data": "",
+      "stem": "第二轮往哪走？",
+      "options": [
+        {
+          "key": "A",
+          "text": "再做转录组，把 n 加大"
+        },
+        {
+          "key": "B",
+          "text": "顺着数据指向，改做表观组（ATAC-seq + H3K9me3 ChIP-seq）"
+        },
+        {
+          "key": "C",
+          "text": "改做蛋白组"
+        },
+        {
+          "key": "D",
+          "text": "直接开始敲候选基因"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "筛查是迭代的：宽（转录组）→ 数据指向（表观）→ 窄（表观组）→ 指向具体酶 → 功能验证。A 是“加 n 代替换问题”；D 跳过验证。",
+      "newFlaw": "表观组要在什么体系里做、跟谁比。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "N4",
+      "stage": "omics",
+      "kind": "single_choice",
+      "title": "用什么平台",
+      "lead": "你决定在转录／表观层面找差异。",
+      "embed": "心脏组织里癌细胞是少数——bulk 测序会被心肌细胞淹没；解离成单细胞又会丢掉空间位置，而位置恰恰可能是关键。",
+      "data": "",
+      "stem": "用什么平台？",
+      "options": [
+        {
+          "key": "A",
+          "text": "整块转移灶的 bulk RNA-seq"
+        },
+        {
+          "key": "B",
+          "text": "解离后的 scRNA-seq"
+        },
+        {
+          "key": "C",
+          "text": "标记引导的空间转录组（FFPE 切片，panCK / PMEL 圈定 ROI）"
+        },
+        {
+          "key": "D",
+          "text": "蛋白质组"
+        }
+      ],
+      "why": {},
+      "answer": "C",
+      "reference": "",
+      "teach": "加分：若学生答“C，并用 scRNA-seq 交叉验证”，说明他懂两种技术的互补。",
+      "newFlaw": "平台定了，跟谁比还没定。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "N5",
+      "stage": "omics",
+      "kind": "single_choice",
+      "title": "主对照选谁",
+      "lead": "平台定了。但同一个实验，跟“正常心肌”比、跟“其他患者”比、跟“同一患者的颅外病灶”比，会得到三种完全不同的结论。",
+      "embed": "",
+      "data": "",
+      "stem": "主对照选谁？",
+      "options": [
+        {
+          "key": "A",
+          "text": "心脏转移灶 vs 同一患者的正常心肌"
+        },
+        {
+          "key": "B",
+          "text": "心脏转移灶 vs 同一患者的原发灶与颅外转移灶"
+        },
+        {
+          "key": "C",
+          "text": "心脏转移灶 vs 其他患者的心脏转移灶"
+        },
+        {
+          "key": "D",
+          "text": "心脏转移灶 vs 同一心脏内的心包脂肪转移灶"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "正常心肌可以作背景扣除，但不应当作主对照。",
+      "newFlaw": "控住了人和瘤种，控不住克隆。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "N6",
+      "stage": "omics",
+      "kind": "single_choice",
+      "title": "为什么凑三种原发瘤",
+      "lead": "你选了同一患者配对。但如果只做一种瘤（比如肺腺癌），分不清“这是心脏特有的”还是“这是肺腺癌特有的”——差异可能来自瘤种，不是来自心脏。",
+      "embed": "",
+      "data": "",
+      "stem": "为什么要凑 3 种不同原发瘤？",
+      "options": [
+        {
+          "key": "A",
+          "text": "为了增加样本量"
+        },
+        {
+          "key": "B",
+          "text": "若三种瘤种的心脏转移灶共享同一签名，说明决定因素是心脏微环境而非肿瘤来源"
+        },
+        {
+          "key": "C",
+          "text": "为了比较不同瘤种的恶性程度"
+        },
+        {
+          "key": "D",
+          "text": "伦理要求"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "收敛论证：不同来源、同一终点 → 指向共同的环境因素。A 是副产品，不是理由。",
+      "newFlaw": "控住了瘤种，还是控不住克隆。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "N7",
+      "stage": "omics",
+      "kind": "single_choice",
+      "title": "同一病灶内部还要不要分组",
+      "lead": "跨瘤种能证明“与肿瘤来源无关”，但还是控不住克隆——不同病灶可能是不同克隆。",
+      "embed": "有没有办法在同一个病灶内部再切一刀？",
+      "data": "",
+      "stem": "要不要在病灶内部分组？",
+      "options": [
+        {
+          "key": "A",
+          "text": "不需要，一个病灶一个样本"
+        },
+        {
+          "key": "B",
+          "text": "中心 vs 边缘"
+        },
+        {
+          "key": "C",
+          "text": "按病灶大小"
+        },
+        {
+          "key": "D",
+          "text": "按患者年龄"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "这是唯一能连克隆都控住的“内部对照”：同一个病灶、同一个克隆，只差位置。若差异由力学造成，同一病灶内的力学梯度应产生剂量-反应式的表达差异。",
+      "newFlaw": "分完组，仍然是相关。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "N8",
+      "stage": "omics",
+      "kind": "single_choice",
+      "title": "按什么顺序分析",
+      "lead": "数据拿到了，分组也定了。但先看什么、后看什么，会决定你“看见”什么。",
+      "embed": "",
+      "data": "",
+      "stem": "按什么顺序分析？",
+      "options": [
+        {
+          "key": "A",
+          "text": "先看 KDM 有没有上调"
+        },
+        {
+          "key": "B",
+          "text": "无偏聚类 → 跨瘤种取交集 → 最后做 GO 富集"
+        },
+        {
+          "key": "C",
+          "text": "直接做火山图"
+        },
+        {
+          "key": "D",
+          "text": "直接做 GO 富集"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "先无偏聚类（不看先验）→ 再看交集 → 最后才做 GO。先看 KDM 就是确认偏误。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "D7",
+      "stage": "omics",
+      "kind": "data_choice",
+      "title": "读数据：聚类热图",
+      "lead": "看 C 顶部的样本类别色条和聚类树。热图已按基因逐行标准化，红蓝表示相对高低。",
+      "embed": "",
+      "data": "",
+      "stem": "从聚类结果本身，能得出哪一项结论？",
+      "options": [
+        {
+          "key": "A",
+          "text": "心脏转移灶存在跨瘤种的共同转录签名"
+        },
+        {
+          "key": "B",
+          "text": "心脏转移灶更恶性"
+        },
+        {
+          "key": "C",
+          "text": "三种瘤种本质相同"
+        },
+        {
+          "key": "D",
+          "text": "证明机械负荷抑癌"
+        }
+      ],
+      "why": {},
+      "answer": "A",
+      "reference": "",
+      "teach": "行标准化后颜色是相对值，不是绝对表达；聚类是相似性，不是因果。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [],
+      "image": {
+        "src": "/cns/case-07/fig-3.jpg",
+        "caption": "Fig. 3C · PDF 第 6 页"
+      },
+      "evidence": [
+        {
+          "label": "Science 原文 · Fig. 3C",
+          "href": "https://www.science.org/doi/10.1126/science.ads9412#:~:text=Fig.%203.%20Spatial%20transcriptomics",
+          "paperPage": 6
+        }
+      ]
+    },
+    {
+      "id": "N9",
+      "stage": "omics",
+      "kind": "single_choice",
+      "title": "这套设计的缺陷",
+      "lead": "你现在有一张差异清单，还有一张漂亮的聚类图。",
+      "embed": "但 ROI 是混合表达谱（癌细胞 + 间质 + 免疫）、n=3，而且你只看到了“活下来的克隆”——那些没活下来的，你根本没采到。",
+      "data": "",
+      "stem": "最大缺陷是什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "测序深度不够"
+        },
+        {
+          "key": "B",
+          "text": "ROI 混合、n=3、只见“活下来的克隆”，分不清负荷塑造与克隆选择"
+        },
+        {
+          "key": "C",
+          "text": "统计方法不对"
+        },
+        {
+          "key": "D",
+          "text": "没有双盲"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "",
+      "newFlaw": "这正是下一部分（V1）的起点。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "V1",
+      "stage": "mechanism",
+      "kind": "single_choice",
+      "title": "第一步验证什么",
+      "lead": "N9 你意识到：清单可能是“克隆选择”的产物，不是“负荷塑造”的。",
+      "embed": "要区分二者，必须在一个“负荷可调”的体系里看——同一个克隆，放进有负荷和无负荷的心脏。",
+      "data": "",
+      "stem": "第一步做什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "在细胞系里过表达 KDM4C，看是否促增殖"
+        },
+        {
+          "key": "B",
+          "text": "在负荷／卸负荷心脏、静止／搏动 EHT 里测 H3K9me3 与染色质致密度"
+        },
+        {
+          "key": "C",
+          "text": "再做一批人源样本，n 从 3 加到 10"
+        },
+        {
+          "key": "D",
+          "text": "做免疫组化确认 KDM 蛋白表达"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "先确认自变量真的能引起因变量变化。A 跳过“负荷是否引起”；C 只是加强相关性；D 重复人源观察。",
+      "newFlaw": "只知道标记变，不知道区域。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "V2",
+      "stage": "mechanism",
+      "kind": "single_choice",
+      "title": "先写下两种假设的预期",
+      "lead": "你要在负荷可调体系里测标记。但测之前先想清楚：两种假设各自的预期是什么？想不清预期，做了也白做。",
+      "embed": "",
+      "data": "",
+      "stem": "若差异来自“克隆选择”，应看到什么？",
+      "options": [
+        {
+          "key": "A",
+          "text": "两组无差异——标记由克隆身份决定，不随负荷改变"
+        },
+        {
+          "key": "B",
+          "text": "负荷组 H3K9me3 低、卸负荷组高"
+        },
+        {
+          "key": "C",
+          "text": "负荷组高、卸负荷组低"
+        },
+        {
+          "key": "D",
+          "text": "两组都高"
+        }
+      ],
+      "why": {},
+      "answer": "A",
+      "reference": "",
+      "teach": "B 是“负荷假说”的预期（也正是作者观察到的），A 才是“克隆选择假说”的预期。能用一次实验的两种预期区分两个假设，比做十个验证实验都值钱。",
+      "newFlaw": "看到“负荷依赖”只排除了克隆选择，没排除“负荷通过别的途径”。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "V3",
+      "stage": "mechanism",
+      "kind": "single_choice",
+      "title": "怎么定位到区域",
+      "lead": "V2 你确认了“标记随负荷变”。但“变了”不等于“知道变在哪”——你需要同时看到“标记去哪了”和“哪里变松了”。",
+      "embed": "",
+      "data": "",
+      "stem": "怎么定位？",
+      "options": [
+        {
+          "key": "A",
+          "text": "RNA-seq"
+        },
+        {
+          "key": "B",
+          "text": "ATAC-seq + H3K9me3 ChIP-seq（同一批负荷／卸负荷心脏里的癌细胞）"
+        },
+        {
+          "key": "C",
+          "text": "蛋白质组"
+        },
+        {
+          "key": "D",
+          "text": "改测 H3K27me3"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "可及性与组蛋白标记必须落在同一坐标轴，否则各说各话。单做 ATAC 只知道“开放”，单做 ChIP 只知道标记变了。",
+      "newFlaw": "仍是相关，n=2，没有因果。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "D4",
+      "evidence": [
+        {
+          "label": "Science 原文 · Fig. 4E–F",
+          "href": "https://www.science.org/doi/10.1126/science.ads9412#:~:text=Fig.%204.%20Mechanical%20load%20reduces",
+          "paperPage": 8
+        }
+      ],
+      "stage": "mechanism",
+      "kind": "data_choice",
+      "title": "读图：染色质可及性与基因集富集",
+      "lead": "F 中每个点是一个染色质区域，红色表示在负荷组更可及，蓝色表示在卸负荷组更可及。E 把差异区域关联到基因集做富集分析。",
+      "embed": "",
+      "data": "",
+      "stem": "合看 E、F，可以把结论写到哪一步？",
+      "options": [
+        {
+          "key": "A",
+          "text": "负荷使全基因组染色质都更开放"
+        },
+        {
+          "key": "B",
+          "text": "两组某些区域的可及性存在差异，相关基因集富集为后续机制验证提供线索"
+        },
+        {
+          "key": "C",
+          "text": "负荷使基因表达整体升高"
+        },
+        {
+          "key": "D",
+          "text": "负荷使 H3K9me3 全局下降"
+        }
+      ],
+      "why": {
+        "A": "图中是区域级差异，不代表全基因组一起改变。",
+        "C": "ATAC-seq 不直接测量 RNA 表达。",
+        "D": "F 没有直接测量 H3K9me3。"
+      },
+      "answer": "B",
+      "reference": "",
+      "teach": "ATAC-seq 测的是局部可及性。火山图给出变化方向与显著性，富集分析用来提出机制线索；要检验表达或增殖变化，还需要对应的测量。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [],
+      "image": {
+        "src": "/cns/case-07/fig-4.jpg",
+        "caption": "Fig. 4E–F · PDF 第 8 页"
+      }
+    },
+    {
+      "id": "D5",
+      "evidence": [
+        {
+          "label": "Science 原文 · Fig. 4G",
+          "href": "https://www.science.org/doi/10.1126/science.ads9412#:~:text=Fig.%204.%20Mechanical%20load%20reduces",
+          "paperPage": 8
+        }
+      ],
+      "stage": "mechanism",
+      "kind": "data_choice",
+      "title": "读数据：Circos 图",
+      "lead": "看 G 的外圈和点的颜色。扇区对应小鼠染色体，红点代表负荷组信号显著降低的峰，蓝点代表显著升高的峰。",
+      "embed": "",
+      "data": "",
+      "stem": "最严谨的表述是？",
+      "options": [
+        {
+          "key": "A",
+          "text": "负荷使 H3K9me3 全局下降"
+        },
+        {
+          "key": "B",
+          "text": "图中可见多个染色体上存在负荷组信号显著降低的峰"
+        },
+        {
+          "key": "C",
+          "text": "H3K9me3 与负荷无关"
+        },
+        {
+          "key": "D",
+          "text": "蓝点是噪声"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "这张图展示达到差异筛选阈值的峰，适合比较这些峰的方向和分布。若要推断全基因组的标记变化，需要另看能反映总体信号的证据。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [],
+      "image": {
+        "src": "/cns/case-07/fig-4.jpg",
+        "caption": "Fig. 4G · PDF 第 8 页"
+      }
+    },
+    {
+      "id": "V4",
+      "stage": "mechanism",
+      "kind": "single_choice",
+      "title": "几十个候选，怎么排",
+      "lead": "ATAC 与 ChIP 给了你一组候选——KDM 家族有几十个成员。但你只有 3 个月，只能先做 2–3 个。",
+      "embed": "",
+      "data": "",
+      "stem": "按什么排优先级？",
+      "options": [
+        {
+          "key": "A",
+          "text": "按表达变化倍数从大到小"
+        },
+        {
+          "key": "B",
+          "text": "三个条件交集：是否特异作用于 H3K9 + 是否在心脏转移灶中一致上调 + 是否有可用工具（siRNA / 抑制剂）"
+        },
+        {
+          "key": "C",
+          "text": "按文献热度"
+        },
+        {
+          "key": "D",
+          "text": "随机选"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "单一指标会选到假阳性；文献热度是候选法回潮；要“机制相关性 × 可操作性”双重筛选。",
+      "newFlaw": "敲低有效只说明“必要”，不说明“因果”。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "V5",
+      "stage": "mechanism",
+      "kind": "single_choice",
+      "title": "怎么证明标记是原因",
+      "lead": "你选了 KDM4C/4D。但“敲低后肿瘤变大”还不够——要看到标记回来、表型跟着回来，两件事同时发生。",
+      "embed": "",
+      "data": "",
+      "stem": "怎么证明 H3K9me3 是原因？",
+      "options": [
+        {
+          "key": "A",
+          "text": "过表达 Fam107b"
+        },
+        {
+          "key": "B",
+          "text": "敲低 KDM4C/4D → H3K9me3 回升 → 肿瘤恢复生长"
+        },
+        {
+          "key": "C",
+          "text": "用 HDAC 抑制剂"
+        },
+        {
+          "key": "D",
+          "text": "敲除 G9a"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "D8",
+      "stage": "mechanism",
+      "kind": "data_choice",
+      "title": "读图：干预去甲基化酶后表型怎样改变",
+      "lead": "在搏动 EHT 中，把 siNT 对照与 KDM4C、KDM4D 敲低组比较。F 量化 H3K9me3 与 H3 共定位，H 量化 GFP⁺ 面积，I 量化截面细胞密度。",
+      "embed": "",
+      "data": "",
+      "stem": "正确解读是？",
+      "options": [
+        {
+          "key": "A",
+          "text": "H3K9me3 是肿瘤面积增加的直接原因"
+        },
+        {
+          "key": "B",
+          "text": "敲低这些酶后，搏动 EHT 中癌细胞占据范围增加，支持这些酶参与负荷相关的生长抑制"
+        },
+        {
+          "key": "C",
+          "text": "这些酶在所有肿瘤和培养条件下都能抑癌"
+        },
+        {
+          "key": "D",
+          "text": "数据矛盾，无法解释"
+        }
+      ],
+      "why": {
+        "A": "两项变化同时出现，直接因果仍需针对标记的干预。",
+        "C": "图中结论来自特定的细胞和搏动 EHT。",
+        "D": "先分别看标记与表型读数，再比较它们的变化方向。"
+      },
+      "answer": "B",
+      "reference": "",
+      "teach": "联合比较 F、H、I，敲低去甲基化酶后标记信号与癌细胞占据范围均增加，支持这些酶参与搏动条件下的生长抑制。标记增加和生长增加同时出现，单凭这组图还不能确认标记直接驱动该表型。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [],
+      "image": {
+        "src": "/cns/case-07/fig-5.jpg",
+        "caption": "Fig. 5E–I · PDF 第 9 页"
+      },
+      "evidence": [
+        {
+          "label": "Science 原文 · Fig. 5E–I",
+          "href": "https://www.science.org/doi/10.1126/science.ads9412#:~:text=Fig.%205.%20Mechanical%20load%20reduces",
+          "paperPage": 9
+        }
+      ]
+    },
+    {
+      "id": "V6",
+      "stage": "mechanism-sensor",
+      "kind": "single_choice",
+      "title": "阴性结果怎么办",
+      "lead": "假设你敲低了 KDM4C，H3K9me3 确实回升了，但肿瘤面积没有变化。",
+      "embed": "这不等于“标记无关”——可能是敲低效率不够、可能是别的 KDM 代偿、也可能只在特定区域或时相起作用。",
+      "data": "",
+      "stem": "下一步？",
+      "options": [
+        {
+          "key": "A",
+          "text": "结论：H3K9me3 与增殖无关，换课题"
+        },
+        {
+          "key": "B",
+          "text": "系统排查：敲低效率、代偿、区域／时相、是否需要联合敲低"
+        },
+        {
+          "key": "C",
+          "text": "加大敲低剂量"
+        },
+        {
+          "key": "D",
+          "text": "换细胞系"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "负结果的排查清单，比阳性结果更能看出科研素养。绝大多数学生会选 A 或 C。",
+      "newFlaw": "体外有表型了，体内呢？上游呢？",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "V7",
+      "stage": "mechanism-sensor",
+      "kind": "single_choice",
+      "title": "体外和体内，谁先谁后",
+      "lead": "KDM 敲低在搏动 EHT 里有效。但体内通量低、成本高、变异大——你不可能在体内做筛选。",
+      "embed": "",
+      "data": "",
+      "stem": "下一步先做哪个？",
+      "options": [
+        {
+          "key": "A",
+          "text": "直接做体内"
+        },
+        {
+          "key": "B",
+          "text": "先体外筛选，再体内确认关键节点"
+        },
+        {
+          "key": "C",
+          "text": "同时做"
+        },
+        {
+          "key": "D",
+          "text": "只做体外"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "筛选看通量，确认看生理相关性。",
+      "newFlaw": "谁是上游，把力传给 KDM？",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "V8",
+      "stage": "mechanism-sensor",
+      "kind": "single_choice",
+      "title": "为什么这次可以用候选法",
+      "lead": "链条缺上游，你要找“谁把力传给 KDM”。",
+      "embed": "注意——N1 我说过别用候选法，但这次不一样：你现在有明确假设（力必须经“核-骨架连接器”传入核），候选只有 6 个，通量完全匹配。",
+      "data": "",
+      "stem": "这算不算自相矛盾？",
+      "options": [
+        {
+          "key": "A",
+          "text": "不矛盾：没有假设时的候选法是盲目，有假设时的候选法是有根据"
+        },
+        {
+          "key": "B",
+          "text": "矛盾，我错了"
+        },
+        {
+          "key": "C",
+          "text": "因为 LINC 更热门"
+        },
+        {
+          "key": "D",
+          "text": "因为全基因组 CRISPR 太贵"
+        }
+      ],
+      "why": {},
+      "answer": "A",
+      "reference": "",
+      "teach": "候选法本身不是错，错的是在没有假设时用它。答对这题，说明理解了方法论的适用条件，而不是记住某条规则。",
+      "newFlaw": "只在体外；第二个候选（Protein Y）也被命中却未解释；敲低不是敲除。",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "D9",
+      "stage": "mechanism-sensor",
+      "kind": "data_choice",
+      "title": "读图：筛选机械负荷感受器",
+      "lead": "将非靶向对照 siNT 与 siSyne2、siSyne4 比较。先看 B 的 GFP⁺ 占据面积，再看 D 的截面细胞密度。",
+      "embed": "",
+      "data": "",
+      "stem": "Fig. 6A–D 支持哪一句？",
+      "options": [
+        {
+          "key": "A",
+          "text": "两项读数中，只有 siSyne2 出现差异"
+        },
+        {
+          "key": "B",
+          "text": "敲低 Syne2 或 Syne4 后，两项读数都支持进一步验证这两个候选"
+        },
+        {
+          "key": "C",
+          "text": "图中已证明两个候选在所有负荷条件下同等必要"
+        },
+        {
+          "key": "D",
+          "text": "B、D 两项读数仅反映心肌细胞增殖"
+        }
+      ],
+      "why": {
+        "A": "对照 B、D 中 siSyne4 对应的柱和显著性。",
+        "C": "图中没有覆盖所有负荷条件。",
+        "D": "GFP⁺ 读数对应的是标记的癌细胞。"
+      },
+      "answer": "B",
+      "reference": "",
+      "teach": "B、D 用不同的读数支持敲低 Syne2 和 Syne4 后表型均有变化。若要区分候选的作用及其是否依赖负荷，要进一步比较静止和改变负荷的条件。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [],
+      "image": {
+        "src": "/cns/case-07/fig-6ad.jpg",
+        "caption": "Fig. 6A–D · PDF 第 10 页"
+      },
+      "evidence": [
+        {
+          "label": "Science 原文 · Fig. 6A–D",
+          "href": "https://www.science.org/doi/10.1126/science.ads9412#:~:text=Fig.%206.%20Nesprin-2%20is%20required",
+          "paperPage": 10
+        }
+      ]
+    },
+    {
+      "id": "V9",
+      "stage": "mechanism-sensor",
+      "kind": "single_choice",
+      "title": "全链最弱的一环",
+      "lead": "链条搭完了：力 → 感受器 → 擦除酶 → 标记 → 染色质 → 靶基因 → 增殖↓。但每根箭头的证据强度不一样。",
+      "embed": "有的箭头靠“敲低后表型回来”钉住，有的只是“两者同时变化”。",
+      "data": "",
+      "stem": "哪一根最弱？",
+      "options": [
+        {
+          "key": "A",
+          "text": "感受器那一步"
+        },
+        {
+          "key": "B",
+          "text": "擦除酶那一步"
+        },
+        {
+          "key": "C",
+          "text": "“可及性↑ → 增殖↓”这一步"
+        },
+        {
+          "key": "D",
+          "text": "都很强"
+        }
+      ],
+      "why": {},
+      "answer": "C",
+      "reference": "",
+      "teach": "敲低实验为感受器和去甲基化酶的参与提供了干预证据。可及性读数支持位点变化，仍需操纵该位点并测量增殖，才能检验这一箭头。",
+      "newFlaw": "",
+      "note": "此题没有“作者做过”的答案，是专为产生创新点设计的。",
+      "rubric": []
+    },
+    {
+      "id": "D10",
+      "stage": "writing",
+      "kind": "data_choice",
+      "title": "模拟审稿：统计与离群值",
+      "lead": "你准备投稿。审稿人先看图注。",
+      "embed": "",
+      "data": "模拟数据：图注写 two-way ANOVA followed by Tukey。每组 n=3，其中一组有一个明显离群点，p=0.04。",
+      "stem": "最该做的是？",
+      "options": [
+        {
+          "key": "A",
+          "text": "直接报告 p 值"
+        },
+        {
+          "key": "B",
+          "text": "展示原始数据点、查离群来源、补 n 或用稳健统计"
+        },
+        {
+          "key": "C",
+          "text": "删掉离群点"
+        },
+        {
+          "key": "D",
+          "text": "改用 t 检验"
+        }
+      ],
+      "why": {},
+      "answer": "B",
+      "reference": "",
+      "teach": "顺带问：为什么不能只用 t 检验？→ 有两个因素（负荷状态 × 时间），需要 two-way ANOVA 处理交互作用。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": []
+    },
+    {
+      "id": "T1",
+      "stage": "writing",
+      "kind": "short_answer",
+      "title": "ChIP-seq 前为什么要 FACS 分选 GFP⁺ 细胞？",
+      "lead": "",
+      "embed": "",
+      "data": "",
+      "stem": "用一句话回答。",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "心脏里癌细胞是少数，直接做 ChIP 会被心肌细胞信号淹没。核心是信噪比。",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "t1a",
+          "point": "心脏里癌细胞是少数",
+          "weight": 1
+        },
+        {
+          "id": "t1b",
+          "point": "不富集会被心肌信号淹没（信噪比）",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "T2",
+      "stage": "writing",
+      "kind": "short_answer",
+      "title": "为什么用 scATAC 而不是 bulk ATAC？",
+      "lead": "",
+      "embed": "",
+      "data": "",
+      "stem": "用一句话回答。",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "要区分“癌细胞的可及性”与“心肌细胞的可及性”；bulk 会把两种细胞混在一起。核心是细胞来源归属。",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "t2a",
+          "point": "要区分癌细胞与心肌细胞的来源归属",
+          "weight": 1
+        },
+        {
+          "id": "t2b",
+          "point": "bulk 会把两类细胞混在一起",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "T3",
+      "stage": "writing",
+      "kind": "short_answer",
+      "title": "EHT 为什么用新生大鼠心肌细胞？",
+      "lead": "",
+      "embed": "",
+      "data": "",
+      "stem": "用一句话回答。",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "新生细胞可增殖、可批量、易成组织；代价是成熟度不足、物种不匹配。核心是可获得性与生理相关性的权衡。",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "t3a",
+          "point": "新生细胞可增殖、可批量成组织（可获得性）",
+          "weight": 1
+        },
+        {
+          "id": "t3b",
+          "point": "代价是成熟度不足与物种不匹配",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "M",
+      "stage": "writing",
+      "kind": "chain_fill",
+      "title": "机制链填空",
+      "lead": "把已有证据串成论文提出的机制模型。箭头表示拟议的方向，证据强度会在解析中分开说明。",
+      "stem": "从词库中为每一环选择正确的分子或状态。",
+      "wordbank": [
+        "Nesprin-2",
+        "KDM4C / KDM4D",
+        "H3K9me3 降低",
+        "染色质去致密",
+        "Fam107b / Ptprs / Spred2 可及性升高",
+        "Piezo1",
+        "YAP / TAZ",
+        "H3K27me3 升高",
+        "HDAC",
+        "G9a"
+      ],
+      "slots": [
+        {
+          "id": "s1",
+          "label": "① 感受器"
+        },
+        {
+          "id": "s2",
+          "label": "② 擦除酶"
+        },
+        {
+          "id": "s3",
+          "label": "③ 组蛋白标记"
+        },
+        {
+          "id": "s4",
+          "label": "④ 染色质状态"
+        },
+        {
+          "id": "s5",
+          "label": "⑤ 靶基因"
+        }
+      ],
+      "answer": null,
+      "teach": "敲低实验为感受器和去甲基化酶参与反应提供了干预证据。特定位点可及性变化与增殖下降的联系还需要直接操纵验证。",
+      "options": [],
+      "chainAnswer": [
+        "Nesprin-2",
+        "KDM4C / KDM4D",
+        "H3K9me3 降低",
+        "染色质去致密",
+        "Fam107b / Ptprs / Spred2 可及性升高"
+      ],
+      "embed": "",
+      "data": "",
+      "reference": "",
+      "newFlaw": "",
+      "note": "",
+      "why": {},
+      "rubric": []
+    },
+    {
+      "id": "I1",
+      "stage": "review",
+      "kind": "short_answer",
+      "title": "归类",
+      "lead": "",
+      "embed": "",
+      "data": "",
+      "stem": "本文的创新属于哪几型？（可多选）□ 新现象　□ 新机制　□ 新方法 / 模型　□ 新应用",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "主要是新机制（力学 → 表观遗传 → 增殖）与新视角（把“心脏不长癌”与“心肌不再生”统一到一个上游变量）；模型上是多体系交叉验证，不是新技术。",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "i1a",
+          "point": "新机制：力学→表观遗传→增殖",
+          "weight": 1
+        },
+        {
+          "id": "i1b",
+          "point": "新视角：把心脏不长癌与心肌不再生统一到一个上游变量",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "I2",
+      "stage": "review",
+      "kind": "short_answer",
+      "title": "判别：真创新还是技术堆叠",
+      "lead": "",
+      "embed": "",
+      "data": "",
+      "stem": "下列四条，哪条是真创新，哪条只是技术堆叠？\nA. 用了空间转录组　B. 发现机械负荷通过 Nesprin-2–H3K9me3 轴抑制癌细胞增殖　C. 做了 ATAC + ChIP + scRNA　D. 用了异位心脏移植模型",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "B 是真创新；A、C 是手段；D 是方法学贡献（中等）。",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "i2a",
+          "point": "B 是真创新",
+          "weight": 1
+        },
+        {
+          "id": "i2b",
+          "point": "A、C 是技术手段，D 是方法学贡献",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "I3",
+      "stage": "review",
+      "kind": "short_answer",
+      "title": "取舍",
+      "lead": "",
+      "embed": "",
+      "data": "",
+      "stem": "如果只能保留一个创新点，你保留哪个？为什么？",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "可以保留一个有明确证据且能解释核心问题的创新，例如 Nesprin-2 参与细胞感受负荷。说明选它的理由，并指出目前证据支持到什么程度。",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "i3a",
+          "point": "指出一个具体的创新点及相关证据",
+          "weight": 1
+        },
+        {
+          "id": "i3b",
+          "point": "给出取舍理由，而非只罗列",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "I4",
+      "stage": "review",
+      "kind": "short_answer",
+      "title": "冲突即创新",
+      "lead": "",
+      "embed": "",
+      "data": "",
+      "stem": "如果已有文献对 H3K9me3 和肿瘤增殖报告了不同方向的关系，怎样把这个差异变成可检验的创新问题？",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "可区分全局标记水平和特定位点变化，也可考虑细胞系及负荷条件差异。提出一种能够区分这些解释的比较或干预。",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "i4a",
+          "point": "冲突要能被解释",
+          "weight": 1
+        },
+        {
+          "id": "i4b",
+          "point": "且可检验（全局 vs 位点特异）",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "L1",
+      "stage": "review",
+      "kind": "short_answer",
+      "title": "三级分类",
+      "lead": "",
+      "embed": "",
+      "data": "",
+      "stem": "把下列限制分到 fatal / limitation / future：\nA. 人源样本 n=3　B. HHT 的灌注与炎症混杂　C. 未证明染色质开放直接导致增殖下降　D. EHT 用新生大鼠细胞　E. Nesprin-4 被命中但未解释",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "A、B、D 是当前模型或样本的局限。C 是具体机制箭头的证据缺口，若未来实验否定它，需要修改机制模型。E 可作为后续研究方向。",
+      "teach": "学生最容易把所有东西都叫“缺陷”，导致误判论文质量。训练他们先问一句：这个缺陷如果被证实，结论会翻吗？不翻，就是 limitation。",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "l1a",
+          "point": "A、B、D 属 limitation",
+          "weight": 1
+        },
+        {
+          "id": "l1b",
+          "point": "指出 C 关系到机制链中的一条因果箭头，并说明缺乏证据与被证伪的区别",
+          "weight": 1
+        },
+        {
+          "id": "l1c",
+          "point": "E 属 future work",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "L2",
+      "stage": "review",
+      "kind": "short_answer",
+      "title": "最关键的一条",
+      "lead": "选一个你认为最值得验证的因果箭头，说明怎样用对照区分两种解释。",
+      "embed": "",
+      "data": "",
+      "stem": "如果只能补一个实验，补哪个？为什么？",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "一种方案是针对候选位点操纵表观状态，并测量肿瘤细胞增殖，从而检验位点变化是否影响表型。也接受针对其他关键证据缺口且有可比较对照的方案。",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "l2a",
+          "point": "给出一项能检验关键因果环节的干预或对照",
+          "weight": 1
+        },
+        {
+          "id": "l2b",
+          "point": "说明哪种测量结果能区分至少两种解释",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "L3",
+      "stage": "review",
+      "kind": "short_answer",
+      "title": "可转化性",
+      "lead": "",
+      "embed": "",
+      "data": "",
+      "stem": "能否据此推出“机械疗法”？需要什么前置证据？",
+      "options": [],
+      "why": {},
+      "answer": null,
+      "reference": "不能直接推。前置：① 人体力学-肿瘤关系的流行病学信号（LVAD 队列）；② 非心脏器官的力学环境是否可比；③ 器械 / 给药的可及性与安全性。",
+      "teach": "",
+      "newFlaw": "",
+      "note": "",
+      "rubric": [
+        {
+          "id": "l3a",
+          "point": "不能直接推出机械疗法",
+          "weight": 1
+        },
+        {
+          "id": "l3b",
+          "point": "需要前置证据（队列/器官可比性/器械安全）",
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "tiers": [
+    {
+      "min": 100,
+      "journal": "Science",
+      "note": "满分：一次通过"
+    },
+    {
+      "min": 90,
+      "journal": "Nature",
+      "note": "极少数返修"
+    },
+    {
+      "min": 80,
+      "journal": "Cell",
+      "note": "少量返修"
+    },
+    {
+      "min": 70,
+      "journal": "专业顶刊",
+      "note": "多次返修"
+    },
+    {
+      "min": 0,
+      "journal": "大修后接收",
+      "note": "建议重玩"
+    }
+  ]
+}

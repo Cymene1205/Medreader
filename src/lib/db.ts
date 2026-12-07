@@ -5,14 +5,14 @@ const globalForPrisma = globalThis as unknown as {
 }
 
 // Production: only warn/error (default).
-// Development: also log queries — useful for debugging but very noisy,
-// so we never enable it in prod (fix #3 — stops `prisma:query SELECT …`
-// from flooding the container logs and hiding real errors).
+// Development: warn/error too. Query logs are opt-in via PRISMA_LOG_QUERIES=1
+// because batch inserts (e.g. 150k+ knowledge terms) print gigantic SQL
+// statements into dev.log and slow every request down.
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
     log:
-      process.env.NODE_ENV === 'development'
+      process.env.NODE_ENV === 'development' && process.env.PRISMA_LOG_QUERIES === '1'
         ? ['query', 'warn', 'error']
         : ['warn', 'error'],
   })

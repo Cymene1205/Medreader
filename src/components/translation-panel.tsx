@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Languages, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { KnowledgeCitations } from "@/components/knowledge-citations";
+import type { KnowledgeCitation } from "@/lib/knowledge/shared";
 
 type TranslateEntry = {
   id: number;
@@ -11,13 +13,14 @@ type TranslateEntry = {
   ts: number;
   loading: boolean;
   error?: string;
+  citations?: KnowledgeCitation[];
 };
 
 type Props = {
   /** Paragraph text from BlockReader single-click, or selection from PDF viewer. */
   selectedText: string;
-  /** Block index (from BlockReader) — for display, optional. */
-  selectedBlockIdx?: number | null;
+  paperId?: string | null;
+  onJumpToPage?: (page: number) => void;
   // bump nonce when a new selection happens (even if same string)
   selectionNonce: number;
   /** LLM headers from LLMSettingsDialog — attached to translate API call */
@@ -26,7 +29,8 @@ type Props = {
 
 export default function TranslationPanel({
   selectedText,
-  selectedBlockIdx,
+  paperId,
+  onJumpToPage,
   selectionNonce,
   llmHeaders = {},
 }: Props) {
@@ -59,7 +63,7 @@ export default function TranslationPanel({
         const res = await fetch("/api/translate", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...headersRef.current },
-          body: JSON.stringify({ text: selectedText, target: "中文" }),
+          body: JSON.stringify({ text: selectedText, target: "中文", paperId }),
         });
         if (!res.ok) {
           const j = await res.json().catch(() => ({}));
@@ -67,7 +71,7 @@ export default function TranslationPanel({
         }
         const data = await res.json();
         setEntries((prev) =>
-          prev.map((e) => (e.id === id ? { ...e, target: data.translation, loading: false } : e))
+          prev.map((e) => (e.id === id ? { ...e, target: data.translation, citations: data.citations, loading: false } : e))
         );
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -76,7 +80,7 @@ export default function TranslationPanel({
         );
       }
     })();
-  }, [selectedText, selectionNonce]);
+  }, [selectedText, selectionNonce, paperId]);
 
   return (
     <div className="flex flex-col h-full bg-background">
@@ -126,8 +130,9 @@ export default function TranslationPanel({
                   翻译失败：{e.error}
                 </div>
               ) : (
-                <div className="text-[13.5px] leading-[1.8] text-foreground/90">
+                <div className="whitespace-pre-wrap break-words text-[13.5px] leading-[1.8] text-foreground/90">
                   {e.target}
+                  <KnowledgeCitations citations={e.citations} label="术语及语境参考" paperId={paperId} onJumpToPage={onJumpToPage} />
                 </div>
               )}
             </div>

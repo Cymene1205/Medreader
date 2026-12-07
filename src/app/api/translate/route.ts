@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { resolveLLMConfig, callLLM } from "@/lib/llm";
 import { checkAndIncrement } from "@/lib/quota";
+import { readerEvidence } from "@/lib/knowledge/search";
+import { citedAnswer } from "@/lib/knowledge/shared";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -10,7 +12,7 @@ export const maxDuration = 120;
 export async function POST(req: NextRequest) {
   try {
     const cfg = resolveLLMConfig(req);
-    const { text, target = "中文" } = await req.json();
+    const { text, target = "中文", paperId } = await req.json();
     if (!text || typeof text !== "string") {
       return NextResponse.json({ error: "text is required" }, { status: 400 });
     }
@@ -32,6 +34,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const evidence = await readerEvidence(userId, typeof paperId === "string" ? paperId : null, text, "translation");
     const result = await callLLM(
       cfg,
       [
@@ -40,7 +43,10 @@ export async function POST(req: NextRequest) {
           content:
             "你是一位专业的科技文献翻译。把用户给定的英文（或其它语言）片段翻译成" +
             target +
-            "。要求：保留专业术语的原文括注，句子通顺、忠于原文，不要任何解释性补充，不要前后缀。",
+            "。保留专业术语的原文括注，句子通顺、忠于原文，不补充背景或解释。" +
+            (evidence.prompt
+              ? `\n\n${evidence.prompt}\n用资料辨别术语、缩写和当前语境，仅在使用某项资料确定译法后，于译文最后另起一行写对应的【资料1】等标记，不添加标题或其他说明。`
+              : "只输出译文。"),
         },
         { role: "user", content: text },
       ],
@@ -51,7 +57,11 @@ export async function POST(req: NextRequest) {
       }
     );
 
-    return NextResponse.json({ translation: result.trim() });
+    const answer = citedAnswer(result, evidence.citations);
+    return NextResponse.json({
+      translation: answer.text.replace(/【资料\s*\d+】/g, "").trim(),
+      citations: answer.citations,
+    });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json({ error: msg }, { status: 500 });

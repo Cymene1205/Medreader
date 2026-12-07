@@ -60,10 +60,13 @@ export async function GET(
     }
 
     // Resolve the file path — it's stored as an absolute path on upload,
-    // but be defensive: if it's relative, resolve from process.cwd().
+    // but be defensive: if it's relative, resolve from the project root.
+    // NOTE: don't use process.cwd() here. Next's file tracing treats it as
+    // "the entire project", so `next build` would hash uploads/, data/,
+    // download/ … (hundreds of MB) and can time out on a busy machine.
     const abs = path.isAbsolute(paper.filePath)
       ? paper.filePath
-      : path.join(process.cwd(), paper.filePath);
+      : path.resolve(process.env.MEDREADER_PROJECT_ROOT || process.env.PWD || ".", paper.filePath);
 
     let buffer: Buffer;
     try {

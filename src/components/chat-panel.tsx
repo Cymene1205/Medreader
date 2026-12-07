@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,8 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { KnowledgeCitations } from "@/components/knowledge-citations";
+import type { KnowledgeCitation } from "@/lib/knowledge/shared";
 
 type ChatMessage = {
   id: string;
@@ -30,6 +31,7 @@ type ChatMessage = {
   error?: boolean;
   // Feature 6: feedback + follow-ups
   chatLogId?: string;
+  citations?: KnowledgeCitation[];
   feedback?: "up" | "down" | null;
   followUps?: string[];
   followUpsLoading?: boolean;
@@ -51,6 +53,7 @@ type Props = {
   paperText?: string;
   /** current paper id (for ChatLog bookkeeping) */
   paperId?: string | null;
+  onJumpToPage?: (page: number) => void;
   /** LLM headers from LLMSettingsDialog — attached to text chat / translate / followups API calls */
   llmHeaders?: Record<string, string>;
   /** Vision headers from LLMSettingsDialog — attached to /api/vision calls only */
@@ -67,6 +70,7 @@ export default function ChatPanel({
   paperMarkdown,
   paperText,
   paperId,
+  onJumpToPage,
   llmHeaders = {},
   visionHeaders = {},
 }: Props) {
@@ -201,6 +205,7 @@ export default function ChatPanel({
 
     const history = messages
       .filter((m) => !m.error)
+      .slice(-12)
       .map((m) => ({ role: m.role, content: m.content }));
 
     try {
@@ -220,6 +225,8 @@ export default function ChatPanel({
             image: attachedImage,
             history,
             paperContext: paperMarkdown || paperText || undefined,
+            paperId,
+            selection: selectedText,
           }),
         });
         const data = await res.json();
@@ -230,31 +237,22 @@ export default function ChatPanel({
             id: genId(),
             role: "assistant",
             content: data.answer,
+            citations: data.citations,
             ts: Date.now(),
           },
         ]);
         onClearAttachedImage();
       } else {
-        // Streaming text path (DeepSeek)
-        // Prefer MinerU markdown as the source of truth; fall back to plain text.
-        // Always include the user's currently selected paragraph as additional context.
-        let context = "";
-        const paperSource = paperMarkdown || paperText || "";
-        if (paperSource) {
-          context = `【论文全文】\n${paperSource.slice(0, 14000)}`;
-        }
-        if (selectedText) {
-          context += `\n\n【用户当前选中的段落】\n"""\n${selectedText.slice(0, 2000)}\n"""`;
-        }
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...headersRef.current },
           body: JSON.stringify({
             messages: history,
             question: userMsg.content,
-            context,
+            context: paperMarkdown ? undefined : paperText,
             markdown: paperMarkdown || undefined,
             paperId: paperId || undefined,
+            selection: selectedText,
           }),
         });
         if (!res.ok || !res.body) {
@@ -266,6 +264,7 @@ export default function ChatPanel({
         let buffer = "";
         let acc = "";
         let chatLogId: string | null = null;
+        let citations: KnowledgeCitation[] = [];
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
@@ -277,19 +276,17 @@ export default function ChatPanel({
             if (!trimmed.startsWith("data:")) continue;
             const payload = trimmed.slice(5).trim();
             if (payload === "[DONE]") continue;
-            try {
-              const json = JSON.parse(payload);
-              if (json.error) throw new Error(json.error);
-              if (json.__meta__?.chatLogId) {
-                chatLogId = json.__meta__.chatLogId as string;
-                continue;
-              }
-              if (json.delta) {
-                acc += json.delta;
-                setStreaming(acc);
-              }
-            } catch {
-              // ignore parse errors on keepalives / partials
+            let json;
+            try { json = JSON.parse(payload); } catch { continue; }
+            if (json.error) throw new Error(json.error);
+            if (json.__meta__) {
+              chatLogId = json.__meta__.chatLogId;
+              if (typeof json.__meta__.answer === "string") acc = json.__meta__.answer;
+              if (Array.isArray(json.__meta__.citations)) citations = json.__meta__.citations;
+            }
+            if (json.delta) {
+              acc += json.delta;
+              setStreaming(acc);
             }
           }
         }
@@ -304,6 +301,7 @@ export default function ChatPanel({
             content: acc,
             ts: Date.now(),
             chatLogId: chatLogId || undefined,
+            citations,
             followUpsLoading: hasChatLog,
           },
         ]);
@@ -353,7 +351,7 @@ export default function ChatPanel({
         {messages.length === 0 && !streaming && (
           <div className="flex flex-col items-center justify-center py-8 text-muted-foreground/70 gap-2 text-center px-4">
             <Bot className="h-7 w-7 opacity-30" />
-            <p className="text-xs">向 Agent 提问关于这篇文献的任何问题</p>
+            <p className="text-xs">{paperId ? "提问当前文献，回答可引用知识库" : "从知识库提问，或导入一篇文献开始阅读"}</p>
             <p className="text-[10px]">
               支持文字提问与图片提问（在 PDF 上框选图表后自动附加）
             </p>
@@ -397,11 +395,12 @@ export default function ChatPanel({
               )}
               {m.role === "assistant" && !m.error ? (
                 <div className="chat-markdown break-words">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>{m.content}</ReactMarkdown>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
                 </div>
               ) : (
                 <div className="whitespace-pre-wrap break-words">{m.content}</div>
               )}
+              <KnowledgeCitations citations={m.citations} paperId={paperId} onJumpToPage={onJumpToPage} />
 
               {/* Feature 6: follow-ups + feedback row (only for assistant
                   messages that have been persisted to the DB) */}
@@ -527,7 +526,7 @@ export default function ChatPanel({
             </div>
             <div className="max-w-[80%] rounded-lg px-3 py-2 text-[13px] leading-relaxed bg-muted">
               <div className="chat-markdown break-words">
-                <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>{streaming}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{streaming}</ReactMarkdown>
               </div>
               <span className="inline-block w-1.5 h-3.5 bg-primary ml-0.5 animate-pulse align-middle" />
             </div>

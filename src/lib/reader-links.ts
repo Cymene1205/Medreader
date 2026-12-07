@@ -6,6 +6,10 @@ export function paperLink(paperId: string, annotationId?: string) {
   return `/app?${query}`;
 }
 
+export function paperPageLink(paperId: string, page: number) {
+  return `${paperLink(paperId)}&page=${page}`;
+}
+
 export function readerCallback(value: string | null) {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return READER_HOME;
   const base = "https://medreader.local";

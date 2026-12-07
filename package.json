@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000 2>&1 | tee dev.log",
+    "warm": "node scripts/warm-routes.mjs",
     "sync-pdfjs-worker": "node scripts/sync-pdfjs-worker.mjs",
     "build": "npm run sync-pdfjs-worker && next build && node scripts/sync-standalone.mjs",
     "build:vercel": "prisma generate && npm run sync-pdfjs-worker && next build",
