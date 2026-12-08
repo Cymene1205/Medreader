@@ -26,11 +26,10 @@ export async function POST(req: NextRequest) {
     } catch {
       // ignore
     }
-    // 32×32 dark-blue PNG (base64). Small enough that all providers accept
-    // it; distinct enough that a working vision model can describe it
-    // ("a small blue square" / "蓝色方块" etc.).
+    // 128×128 PNG (base64): dark-blue背景 + 白色方块。小到所有服务商都收，
+    // 又大到不会被"图片尺寸过小"拒绝；内容简单，模型能描述出"蓝色/白色方块"。
     const TEST_IMAGE_BASE64 =
-      "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAACzenr0AAAAJUlEQVR42u3OQQEAAAQEMOpf2hbCmEyRTEZNTU1NTU1NTU1NTfdaG4eAAVNmcWkAAAAASUVORK5CYII=";
+      "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAA5klEQVR42u3UwQ2AIBBFQddQBHcb4E5jXDhZG2XYi0WQSAzzGiD5kyVyaYfWdZoAAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAABorvTNM8/of1znqrcL8AUJAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAAEAAAAgBAAAAIAAAB2KfIpVnBBQAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAJnoB6NcFgZaFyxEAAAAASUVORK5CYII=";
     const result = await callVisionLLM(
       vcfg,
       "请用一句话描述这张图片的颜色和形状。",
