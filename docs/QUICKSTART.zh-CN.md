@@ -105,7 +105,7 @@ AI 功能需要你自己提供模型 API。**文本模型是必需的**，图像
 
 ### 3.1 文本模型（必需）
 
-用于 AI 分析、翻译、大纲、Agent 提问，以及 CNS 开放题评分。
+用于 AI 分析、翻译、大纲、Agent 提问，以及 CNS 开放题评分。（DeepSeek 的 `deepseek-flash` 也原生支持图片，见 3.2。）
 
 1. 打开 <https://platform.deepseek.com> → 登录 → 「API Keys」→ 创建 → 复制 `sk-` 开头的 Key（只显示一次）；
 2. 在 MedReader 网页右上角点 **「模型设置」**；
@@ -118,11 +118,20 @@ AI 功能需要你自己提供模型 API。**文本模型是必需的**，图像
 
 ### 3.2 图像识别（可选）
 
-只有「对着 figure 提问」才需要。推荐智谱 `glm-4v-flash`，有免费额度。
+只有「对着 figure 提问」才需要。两种选法：
+
+**A. 直接用 DeepSeek（推荐，和文本共用一个 Key）**
+
+1. 右上角「模型设置」→ **「图像识别」** 标签；
+2. 服务商选 **「DeepSeek（deepseek-flash）」**，模型名已自动填好；
+3. Key 会自动复用文本模型的那个（没自动填就手动粘贴同一个 Key），保存即可。
+   DeepSeek 的 `deepseek-flash` 原生支持图片（JPEG / PNG / GIF / WebP），图片按 token 计费。
+
+**B. 用智谱 GLM-4V（有免费额度）**
 
 1. 打开 <https://open.bigmodel.cn> → 注册 → 「API Keys」→ 复制 Key；
-2. MedReader 右上角「模型设置」→ **「图像识别」** 标签；
-3. 服务商选「智谱 GLM-4V（默认）」→ 粘贴 Key → 保存（模型 `glm-4v-flash` 已填好）。
+2. 「模型设置」→ **「图像识别」** → 服务商选「智谱 GLM-4V（免费额度）」；
+3. 粘贴 Key → 保存（模型 `glm-4v-flash` 已填好）。
 
 文本模型和图像模型可以分别用不同服务商，互不影响。配置保存在浏览器本地，换浏览器需重填。
 

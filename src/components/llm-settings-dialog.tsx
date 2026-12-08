@@ -113,7 +113,7 @@ function saveSettings(s: LLMSettings) {
 // ---------------------------------------------------------------------------
 
 export type VisionSettings = {
-  provider: "zhipu" | "openai" | "anthropic" | "custom";
+  provider: "deepseek" | "zhipu" | "openai" | "anthropic" | "custom";
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -123,10 +123,16 @@ const VISION_PROVIDER_PRESETS: Record<
   VisionSettings["provider"],
   { baseUrl: string; model: string; label: string; hint: string }
 > = {
+  deepseek: {
+    baseUrl: "https://api.deepseek.com",
+    model: "deepseek-flash",
+    label: "DeepSeek（deepseek-flash）",
+    hint: "原生多模态，和文本模型共用同一个 Key",
+  },
   zhipu: {
     baseUrl: "https://open.bigmodel.cn/api/paas/v4",
     model: "glm-4v-flash",
-    label: "智谱 GLM-4V（默认）",
+    label: "智谱 GLM-4V（免费额度）",
     hint: "GLM-4V 系列，免费版 glm-4v-flash 可用",
   },
   openai: {
@@ -302,11 +308,14 @@ export default function LLMSettingsDialog({ open, onOpenChange, onSaved }: Props
 
   const onVisionProviderChange = (p: VisionSettings["provider"]) => {
     const preset = VISION_PROVIDER_PRESETS[p];
+    const text = loadSettings();
     setVDraft((d) => ({
       ...d,
       provider: p,
       baseUrl: d.baseUrl && d.provider === p ? d.baseUrl : preset.baseUrl,
       model: d.model && d.provider === p ? d.model : preset.model,
+      // 选 DeepSeek 时，如果图像 Key 还空着，直接复用文本模型的同一个 Key
+      apiKey: p === "deepseek" && !d.apiKey && text.provider === "deepseek" ? text.apiKey : d.apiKey,
     }));
     setVTestResult(null);
   };
@@ -512,7 +521,8 @@ export default function LLMSettingsDialog({ open, onOpenChange, onSaved }: Props
           <TabsContent value="vision" className="space-y-3.5 py-2 mt-2">
             <div className="rounded-md bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 px-3 py-2 text-[11px] text-blue-700 dark:text-blue-300">
               图像识别模型仅用于「图表提问」功能（ChatPanel 上传截图 / 论文 figure）。
-              与文本模型独立，可以选不同的服务商。例如：文本用 DeepSeek，图像用智谱 GLM-4V。
+              文本用 DeepSeek 时，图像可以直接选 <b>DeepSeek（deepseek-flash）</b>，填同一个 Key 即可；
+              也可以单独用智谱 GLM-4V（有免费额度）。
             </div>
 
             <div className="space-y-1.5">
@@ -565,7 +575,7 @@ export default function LLMSettingsDialog({ open, onOpenChange, onSaved }: Props
                   type={vShowKey ? "text" : "password"}
                   value={vDraft.apiKey}
                   onChange={(e) => setVDraft((d) => ({ ...d, apiKey: e.target.value }))}
-                  placeholder="ab99-xxxxxxxxxxxx"
+                  placeholder="sk-xxxxxxxxxxxx（可与文本模型相同）"
                   className="h-9 text-[13px] pr-9 font-mono"
                 />
                 <button

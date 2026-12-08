@@ -641,6 +641,7 @@ function inferVisionProviderLabel(baseUrl: string): string {
   try {
     const host = new URL(baseUrl).hostname.toLowerCase();
     if (host.includes("bigmodel") || host.includes("zhipu")) return "zhipu-vision";
+    if (host.includes("deepseek.com")) return "deepseek-vision";
     if (host.includes("openai.com")) return "openai-vision";
     if (host.includes("anthropic")) return "anthropic-vision";
     if (host.includes("moonshot")) return "moonshot-vision";
