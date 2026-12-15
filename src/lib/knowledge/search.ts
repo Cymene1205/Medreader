@@ -4,7 +4,7 @@ import { paperPageLink } from "@/lib/reader-links";
 import { matchingTerms, searchTokens } from "./chunks";
 import { semanticMatches } from "./embeddings";
 import { ensureKnowledge, type KnowledgeScope } from "./indexing";
-import { knowledgeLink, type KnowledgeCitation, type KnowledgeKind } from "./shared";
+import { knowledgeLink, type KnowledgeFilter, type KnowledgeCitation, type KnowledgeKind } from "./shared";
 
 type SearchResult = {
   id: number;
@@ -53,9 +53,12 @@ export async function searchKnowledge(query: string, options: KnowledgeScope & {
     where: { ownerId: userId, kind: "dictionary", termAliases: { not: null } },
     select: { id: true, title: true, termAliases: true },
   }) : [];
-  const terms = canMatchTerms ? matchingTerms(query, personalTerms.map(({ id, title, termAliases }) => ({
+  const { terms, conflicts } = canMatchTerms ? matchingTerms(query, personalTerms.map(({ id, title, termAliases }) => ({
     id, title, aliases: termAliases?.split("\n") ?? [],
-  }))) : [];
+  })), personalOnly) : { terms: [], conflicts: new Set<string>() };
+  // A complete alias can have several valid senses (HR). Do not mix in
+  // unrelated dictionary entries via lowercased tokens (eGFR and EGFR).
+  const exactTerms = new Set(terms.filter((term) => term.exact).map((term) => term.id));
   const candidates = [...new Set([...searchTokens(query), ...searchTokens(terms.map((term) => term.title).join(" "))])];
   const tokens = candidates.slice(0, 64);
   const from = Prisma.sql`
@@ -98,13 +101,17 @@ export async function searchKnowledge(query: string, options: KnowledgeScope & {
   const byId = new Map(rows.map((row) => [row.id, {
     ...row, position: Number(row.position), page: row.page === null ? null : Number(row.page),
   }]));
-  return ordered.flatMap((id) => byId.get(id) ?? []).slice(0, limit);
+  return ordered.flatMap((id) => byId.get(id) ?? [])
+    .filter((row) => row.kind !== "dictionary" || (exactTerms.size
+      ? exactTerms.has(row.documentId)
+      : !conflicts.has(row.documentId)))
+    .slice(0, limit);
 }
 
-export function resultLink(result: SearchResult) {
+export function resultLink(result: SearchResult, filter?: KnowledgeFilter) {
   return result.paperId && result.page
     ? paperPageLink(result.paperId, result.page)
-    : knowledgeLink(result.documentId, result.position);
+    : knowledgeLink(result.documentId, result.position, filter);
 }
 
 type ReaderExcerpt = Omit<KnowledgeCitation, "number"> & { quote: string; section: string | null };

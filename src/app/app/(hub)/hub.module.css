@@ -18,6 +18,38 @@
   font-family: "Songti SC", var(--font-serif-cn), "Noto Serif SC", "STSong", serif;
 }
 
+.workbench {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(7rem, 18vh, 10rem);
+  overflow: hidden;
+  border: 1px solid var(--hub-border);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(ellipse at center, var(--hub-surface), var(--hub-highlight));
+}
+
+/* 两侧的书页纹理向中间淡出，给按钮留出净空。 */
+.workbench::before,
+.workbench::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 46%;
+  pointer-events: none;
+  background: repeating-radial-gradient(
+    ellipse 30rem 13rem at 20% 158%,
+    var(--hub-accent) 0 1px, transparent 1.5px 10px
+  );
+  mask-image: linear-gradient(to right, black, transparent);
+  opacity: 0.18;
+}
+
+.workbench::after {
+  inset: 0 0 0 auto;
+  transform: scaleX(-1);
+}
+
 :global(.dark) .shell {
   --hub-background: #151d23;
   --hub-surface: #1e2932;

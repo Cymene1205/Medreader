@@ -1,14 +1,17 @@
+import { HubTitle } from "../hub-title";
+import portal from "../portal.module.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, ArrowUpRight, FileText, MessageSquareText } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, BookOpenCheck, FileText, House, LayoutPanelTop, MessageSquareText } from "lucide-react";
 import { currentUser } from "@/lib/current-user";
 import { db } from "@/lib/db";
 import { annotationPageRange } from "@/lib/pdf-annotations";
 import { paperLink } from "@/lib/reader-links";
 import { cn } from "@/lib/utils";
+import styles from "../hub.module.css";
 
 const inProgressHref = "/app/library?view=saved&filter=reading";
-const panel = "min-w-0 rounded-lg border border-[var(--hub-border)] bg-[var(--hub-surface)] p-4 sm:p-5";
+const panel = `${portal.panel} p-4 sm:p-5`;
 
 export default async function ReaderHomePage() {
   const user = await currentUser();
@@ -32,22 +35,34 @@ export default async function ReaderHomePage() {
   ]);
   const noteLocation = latestNote && annotationPageRange(latestNote.rectangles);
   const overview = [
-    { href: inProgressHref, label: "在读", count: reading },
-    { href: "/app/library?view=saved&filter=read", label: "已读", count: read },
-    { href: "/app/annotations?type=notes", label: "批注", count: notes },
+    { href: inProgressHref, label: "在读", icon: BookOpen, count: reading },
+    { href: "/app/library?view=saved&filter=read", label: "已读", icon: BookOpenCheck, count: read },
+    { href: "/app/annotations?type=notes", label: "批注", icon: MessageSquareText, count: notes },
   ];
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <h1 className="font-serif-cn text-3xl font-semibold sm:text-4xl">阅读首页</h1>
+      <HubTitle icon={House} title="阅读首页" />
       <nav aria-label="阅读统计" className="grid grid-cols-3 gap-2 sm:gap-3">
-        {overview.map(({ href, label, count }) => (
-          <Link key={href} href={href} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1 rounded-lg border border-[var(--hub-border)] bg-[var(--hub-surface)] px-3 py-2.5 transition-colors hover:bg-[var(--hub-highlight)] sm:px-4">
+        {overview.map(({ href, label, icon: Icon, count }) => (
+          <Link key={href} href={href} className={cn(portal.panel, portal.stat)}>
+            <Icon aria-hidden="true" />
             <span className="text-sm text-[var(--hub-secondary)]">{label}</span>
-            <span className="font-semibold tabular-nums sm:text-lg">{count}</span>
+            <strong>{count}</strong>
           </Link>
         ))}
       </nav>
+
+      <div className={cn(styles.workbench, "rounded-2xl")}>
+        <Link
+          href="/app"
+          className="group relative z-10 inline-flex min-h-13 items-center justify-center gap-3 rounded-full bg-[var(--hub-accent-fill)] px-7 font-semibold tracking-wide text-[var(--hub-on-accent)] shadow-md transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--hub-accent)] sm:min-h-14 sm:px-9 sm:text-lg"
+        >
+          <LayoutPanelTop className="size-5" aria-hidden="true" />
+          进入工作台
+          <ArrowRight className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" />
+        </Link>
+      </div>
 
       <div className="grid gap-4 min-[960px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-5">
         <section aria-labelledby="recent-reading-title" className={panel}>
@@ -63,7 +78,7 @@ export default async function ReaderHomePage() {
                 <li key={paper.id}>
                   <Link href={paperLink(paper.id)} className={cn(
                     "group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 transition-colors hover:bg-[var(--hub-highlight)]",
-                    index === 0 && "rounded-md bg-[var(--hub-highlight)]",
+                    index === 0 && "rounded-xl bg-[var(--hub-highlight)]",
                   )}>
                     <FileText className="size-4 text-[var(--hub-accent)]" aria-hidden="true" />
                     <div className="min-w-0">
@@ -94,7 +109,7 @@ export default async function ReaderHomePage() {
               <>
                 {noteLocation && <p className="flex items-center gap-1.5 text-xs text-[var(--hub-secondary)]"><MessageSquareText className="size-3.5" aria-hidden="true" />{noteLocation.label}</p>}
                 <p className="line-clamp-1 break-words text-xs text-[var(--hub-secondary)]" title={latestNote.paper.title}>{latestNote.paper.title}</p>
-                <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm leading-relaxed">{latestNote.note}</p>
+                <p className="line-clamp-3 whitespace-pre-wrap break-words border-l-2 border-[var(--hub-accent)] pl-3 text-sm leading-6">{latestNote.note}</p>
                 <Link href={paperLink(latestNote.paperId, latestNote.id)} className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--hub-accent)] hover:underline">
                   跳回原文 <ArrowUpRight className="size-4" aria-hidden="true" />
                 </Link>

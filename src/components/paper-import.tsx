@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { FileText, Loader2, RefreshCw, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +20,8 @@ type ReadingFolder = { directory: string | null; files: FolderFile[]; error?: st
 
 const actionLabel = { done: "继续阅读", pending: "查看进度", error: "重试" };
 
-export default function PaperImport({ busy, signedIn, onImport }: {
+export default function PaperImport({ busy, signedIn, onImport, triggerRef }: {
+  triggerRef?: Ref<HTMLButtonElement>;
   busy: boolean;
   signedIn: boolean;
   onImport: (file: File) => Promise<void>;
@@ -107,6 +108,7 @@ export default function PaperImport({ busy, signedIn, onImport }: {
   const directory = signedIn ? folder?.directory : null;
   const importButton = (
     <Button
+      ref={triggerRef}
       onClick={directory ? undefined : () => input.current?.click()}
       size="sm"
       variant="secondary"

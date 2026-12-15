@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { useSession, signOut } from "next-auth/react";
+import hub from "./(hub)/hub.module.css";
+import styles from "./workspace.module.css";
 import PdfViewer from "@/components/pdf-viewer";
 import { PdfAnnotationsPanel } from "@/components/pdf-annotation-controls";
 import { usePaperAnnotations } from "@/hooks/use-paper-annotations";
@@ -39,6 +41,9 @@ import { MAX_UPLOAD_BYTES } from "@/lib/pdf-upload";
 import {
   Loader2,
   BookOpen,
+  BookOpenText,
+  FolderOpen,
+  Upload,
   Info,
   LogOut,
   LogIn,
@@ -86,6 +91,7 @@ type QuotaResponse = {
 export default function Home() {
   const { data: session, status } = useSession();
 
+  const importTrigger = useRef<HTMLButtonElement>(null);
   const [fileData, setFileData] = useState<ArrayBuffer | null>(null);
   const [fileName, setFileName] = useState<string>("");
   const [paperText, setPaperText] = useState<string>("");
@@ -913,22 +919,22 @@ export default function Home() {
   const isBusy = openingSavedPaper || outlineLoading || uploadStage === "uploading" || uploadStage === "parsing";
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-background overflow-hidden">
+    <div className={cn(hub.shell, styles.workspace, "h-dvh w-full flex flex-col overflow-hidden")}>
       {/* Header */}
-      <header className="glass-header h-12 flex-shrink-0 flex items-center px-4 gap-3 border-b border-border/30">
+      <header className={cn(styles.header, "flex shrink-0 flex-wrap items-center gap-2 px-4 py-2.5 xl:gap-3")}>
         <Link href={READER_HOME} aria-label="返回阅读首页" className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center shadow-sm">
-            <BookOpen className="h-4 w-4 text-primary-foreground" />
+          <div className="size-8 rounded-lg bg-white/15 ring-1 ring-inset ring-white/20 flex items-center justify-center">
+            <BookOpen className="h-4 w-4 text-white" />
           </div>
-          <span className="font-semibold text-sm text-background">MedReader Agent</span>
-          <span className="text-[10px] opacity-70 hidden sm:inline">
-            MinerU 驱动 · 智能解析
+          <span className="font-semibold text-[15px] tracking-tight">MedReader</span>
+          <span className="text-xs border-l border-white/30 pl-2.5 ml-1 hidden lg:inline">
+            阅读工作台
           </span>
         </Link>
 
         <div className="flex-1" />
 
-        <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-background hover:bg-background/10">
+        <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15">
           <Link href={KNOWLEDGE_PATH} aria-label="打开知识库" target="_blank" rel="noopener">
             <BookOpen className="size-3.5" /> <span className="hidden sm:inline">知识库</span>
           </Link>
@@ -947,7 +953,7 @@ export default function Home() {
           variant="ghost"
           size="sm"
           className={
-            "h-8 gap-1.5 text-background hover:bg-background/10 " +
+            "h-8 gap-1.5 text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15 " +
             (!llmConfigured ? "ring-1 ring-amber-300/60" : "")
           }
           onClick={() => setLlmSettingsOpen(true)}
@@ -960,7 +966,7 @@ export default function Home() {
           )}
         </Button>
 
-        <PaperImport busy={isBusy} signedIn={status === "authenticated"} onImport={onFile} />
+        <PaperImport triggerRef={importTrigger} busy={isBusy} signedIn={status === "authenticated"} onImport={onFile} />
 
         {paperId && userId && <Button
           variant="secondary" size="sm" className="h-8 gap-1.5"
@@ -1062,7 +1068,7 @@ export default function Home() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 gap-1.5 text-background hover:bg-background/10"
+                className="h-8 gap-1.5 text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15"
                 title="今日剩余额度（每日 00:00 UTC+8 重置）"
               >
                 <Gauge className="h-3.5 w-3.5" />
@@ -1144,7 +1150,7 @@ export default function Home() {
           <div className="flex items-center gap-2 ml-2">
             {(session.user as any).role === "admin" && (
               <Link href="/admin">
-                <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-background hover:bg-background/10">
+                <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15">
                   <Shield className="h-3.5 w-3.5" />
                   管理
                 </Button>
@@ -1156,7 +1162,7 @@ export default function Home() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0 text-background hover:bg-background/10"
+              className="h-8 w-8 p-0 text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15"
               onClick={() => signOut({ callbackUrl: "/login" })}
               title="登出"
             >
@@ -1165,7 +1171,7 @@ export default function Home() {
           </div>
         ) : (
           <Link href="/login" className="ml-2">
-            <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-background hover:bg-background/10">
+            <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15">
               <LogIn className="h-3.5 w-3.5" />
               登录
             </Button>
@@ -1198,7 +1204,7 @@ export default function Home() {
       )}
 
       {/* 5-panel resizable layout */}
-      <div className="flex-1 min-h-0 hidden md:block">
+      <div className={cn(styles.panels, "flex-1 min-h-0 hidden md:block")}>
         <PanelGroup direction="horizontal" autoSaveId="medreader-h">
           {/* Left: Outline Panel only (4-layer 全文框架 + Figure 链) —
               HeadingNavigator was removed; paragraph navigation is now a
@@ -1271,9 +1277,9 @@ export default function Home() {
                   // User has manually chosen a tab — don't auto-switch later.
                   markTabTouched();
                 }}
-                className="flex-1 flex flex-col min-h-0"
+                className="flex-1 flex flex-col min-h-0 gap-0"
               >
-                <div className="border-b bg-background/80 backdrop-blur-sm px-3 py-1.5 flex items-center gap-2">
+                <div className="border-b bg-[var(--hub-surface)] px-3 py-1.5 flex items-center gap-2 overflow-x-auto">
                   <TabsList className="h-8">
                     <TabsTrigger value="pdf" className="text-xs gap-1.5 h-7">
                       <FileText className="h-3.5 w-3.5" />
@@ -1323,20 +1329,42 @@ export default function Home() {
                   value="pdf"
                   className="flex-1 mt-0 min-h-0 data-[state=inactive]:hidden"
                 >
-                  <PdfViewer
-                    key={paperId ?? "new-paper"}
-                    fileData={fileData}
-                    fileName={fileName}
-                    onTextSelect={onTextSelect}
-                    onImageSelect={onImageSelect}
-                    highlightToken={highlightToken}
-                    jumpToPage={jumpToPage}
-                    annotations={annotations.items}
-                    annotationsReady={annotations.ready}
-                    saveAnnotation={annotations.save}
-                    removeAnnotation={annotations.remove}
-                    annotationTarget={annotationTarget}
-                  />
+                  {!fileData && !paperId && !fileName && !isBusy ? (
+                    <div className="h-full overflow-auto bg-[var(--hub-background)] p-3 lg:p-5">
+                      <section className={cn(hub.workbench, styles.welcome)} aria-labelledby="start-reading">
+                        <div className="relative z-10 flex flex-col items-center px-4 py-8 text-center">
+                          <div className={styles.book} aria-hidden="true">
+                            <BookOpenText className="size-10" strokeWidth={1.45} />
+                          </div>
+                          <h1 id="start-reading" className="font-serif-cn mt-6 text-2xl font-semibold tracking-wide lg:text-3xl">开始阅读</h1>
+                          <p className="mt-2 text-sm leading-6 text-[var(--hub-secondary)]">打开一篇文献，对照原文查看解析、翻译和批注。</p>
+                          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                            <Button className="h-11 rounded-full bg-[var(--hub-accent-fill)] text-[var(--hub-on-accent)] shadow-md hover:bg-[var(--hub-accent-fill)] hover:shadow-lg has-[>svg]:px-6" onClick={() => importTrigger.current?.click()}>
+                              <Upload aria-hidden="true" />导入 PDF
+                            </Button>
+                            <Button asChild variant="outline" className="h-11 rounded-full border-[var(--hub-border)] bg-[var(--hub-surface)] text-[var(--hub-accent)] hover:bg-[var(--hub-highlight)] has-[>svg]:px-5">
+                              <Link href="/app/library"><FolderOpen aria-hidden="true" />打开文献库</Link>
+                            </Button>
+                          </div>
+                        </div>
+                      </section>
+                    </div>
+                  ) : (
+                    <PdfViewer
+                      key={paperId ?? "new-paper"}
+                      fileData={fileData}
+                      fileName={fileName}
+                      onTextSelect={onTextSelect}
+                      onImageSelect={onImageSelect}
+                      highlightToken={highlightToken}
+                      jumpToPage={jumpToPage}
+                      annotations={annotations.items}
+                      annotationsReady={annotations.ready}
+                      saveAnnotation={annotations.save}
+                      removeAnnotation={annotations.remove}
+                      annotationTarget={annotationTarget}
+                    />
+                  )}
                 </TabsContent>
 
                 <TabsContent
@@ -1370,7 +1398,7 @@ export default function Home() {
             <PanelGroup direction="vertical" autoSaveId="medreader-right-v">
               <Panel defaultSize={42} minSize={20}>
                 <Tabs value={rightTab} onValueChange={setRightTab} className="flex h-full min-h-0 flex-col gap-0 border-b bg-card">
-                  <div className="shrink-0 border-b px-2 py-1.5">
+                  <div className="shrink-0 border-b bg-[var(--hub-surface)] px-2 py-1.5">
                     <TabsList className="h-8" aria-label="阅读工具">
                       <TabsTrigger value="translation" className="px-3 text-xs">翻译</TabsTrigger>
                       <TabsTrigger value="annotations" className="px-3 text-xs">标注</TabsTrigger>

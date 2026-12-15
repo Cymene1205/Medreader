@@ -1,0 +1,62 @@
+.workspace {
+  --border: var(--hub-border);
+  --muted-foreground: var(--hub-secondary);
+}
+
+.header {
+  color: #f6fbff;
+  background: linear-gradient(105deg, #193d57, #245673 55%, #285d77);
+  box-shadow: 0 2px 8px #102c4214;
+  z-index: 1;
+}
+
+.panels [data-slot="tabs-list"] {
+  background: var(--hub-highlight);
+  color: var(--hub-secondary);
+}
+
+.panels [data-slot="tabs-trigger"][data-state="active"] {
+  background: var(--hub-accent-fill);
+  color: var(--hub-on-accent);
+  border-color: transparent;
+}
+
+.workspace .welcome {
+  min-height: 100%;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 50% 38%, var(--hub-surface) 32%, var(--hub-highlight));
+}
+
+.welcome::before,
+.welcome::after {
+  top: auto;
+  bottom: 0;
+  height: 40%;
+  width: 65%;
+  opacity: 0.13;
+  mask-image: linear-gradient(to top, black, transparent);
+}
+
+.book {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 1.4rem;
+  border: 1px solid var(--hub-border);
+  background: var(--hub-surface);
+  color: var(--hub-accent);
+  box-shadow: 0 8px 20px #163e5912;
+}
+
+.book::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 5rem;
+  height: 5rem;
+  border-radius: inherit;
+  border: 1px solid var(--hub-border);
+  background: var(--hub-highlight);
+  transform: rotate(-12deg) translate(-5px, -2px);
+}

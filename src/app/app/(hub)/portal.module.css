@@ -1,0 +1,210 @@
+/* Only the reading hub uses this layer. The PDF workspace shares the palette but not the layout. */
+.portal {
+  --card: var(--hub-surface);
+  --background: var(--hub-surface);
+  --foreground: var(--hub-text);
+  --muted-foreground: var(--hub-secondary);
+  --border: var(--hub-border);
+  --input: var(--hub-border);
+  --muted: var(--hub-highlight);
+  --accent: var(--hub-highlight);
+  --accent-foreground: var(--hub-text);
+  --primary: var(--hub-accent-fill);
+  --primary-foreground: var(--hub-on-accent);
+  --panel-shadow: 0 3px 12px #112f4706, 0 1px 2px #112f4705;
+  background-image: linear-gradient(160deg, var(--hub-surface), transparent 32rem);
+}
+
+.portal > header {
+  color: #f6fbff;
+  background: linear-gradient(105deg, #193d57, #245673 55%, #285d77);
+  border: 0;
+  box-shadow: 0 2px 8px #102c4214;
+}
+
+.portal > header [data-slot="button"] {
+  color: inherit;
+  background: transparent;
+  border-radius: 0.65rem;
+  border-color: #ffffff40;
+}
+
+.portal > header [data-slot="button"]:hover,
+.portal > header [data-state="open"] {
+  background: #ffffff1c;
+}
+
+.portal > header :focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.portal aside {
+  position: relative;
+}
+
+@media (min-width: 48rem) {
+  .portal aside::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: min(14rem, 26vh);
+    pointer-events: none;
+    background: repeating-radial-gradient(ellipse 22rem 17rem at -25% 138%, var(--hub-accent) 0 1px, transparent 1.5px 12px);
+    mask-image: linear-gradient(transparent, black);
+    opacity: 0.11;
+  }
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.heading > svg {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.65rem;
+  stroke-width: 1.7;
+  border: 1px solid var(--hub-border);
+  border-radius: 0.9rem;
+  color: var(--hub-accent);
+  background: linear-gradient(140deg, var(--hub-surface), var(--hub-highlight));
+  box-shadow: var(--panel-shadow);
+}
+
+.heading h1 {
+  font-size: clamp(1.65rem, 3vw, 2rem);
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  line-height: 1.25;
+}
+
+.heading p {
+  margin-top: 0.3rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--hub-secondary);
+}
+
+.panel {
+  min-width: 0;
+  background: var(--hub-surface);
+  border: 1px solid var(--hub-border);
+  border-radius: 1rem;
+  box-shadow: var(--panel-shadow);
+}
+
+.panelTitle {
+  color: var(--hub-text);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--hub-highlight) 64%, transparent), transparent 90%);
+  border-bottom: 1px solid var(--hub-border);
+  padding: 0.9rem 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.65rem;
+  padding: 0.9rem clamp(0.65rem, 1.5vw, 1.25rem);
+  transition: border-color 160ms, box-shadow 160ms;
+}
+
+.stat:hover, .panel:focus-within {
+  border-color: color-mix(in srgb, var(--hub-accent) 45%, var(--hub-border));
+  box-shadow: 0 4px 16px #18394f0d;
+}
+
+.stat svg {
+  color: var(--hub-accent);
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0.58rem;
+  border-radius: 0.8rem;
+  background: var(--hub-highlight);
+}
+
+.stat strong {
+  margin-left: auto;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--hub-accent);
+}
+
+@media (max-width: 39.99rem) {
+  .stat { flex-direction: column; align-items: center; padding: 0.65rem 0.25rem; }
+  .stat svg { display: none; }
+  .stat strong { margin: 0; font-size: 1.25rem; }
+  .heading { align-items: flex-start; gap: 0.65rem; }
+  .heading > svg { width: 2.2rem; height: 2.2rem; padding: 0.44rem; }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  width: fit-content;
+  padding: 0.25rem;
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--hub-highlight) 75%, transparent);
+}
+
+.filters a {
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: none;
+  color: var(--hub-secondary);
+  background: transparent;
+}
+
+.filters a:hover {
+  color: var(--hub-accent);
+  background: var(--hub-surface);
+}
+
+.filters a[aria-current="page"] {
+  color: var(--hub-on-accent);
+  background: var(--hub-accent-fill);
+  box-shadow: 0 2px 5px #193d5714;
+}
+
+.portal main input[type="search"] {
+  background: var(--hub-surface);
+  border-radius: 1.25rem;
+  height: 2.5rem;
+  padding-inline: 1rem;
+}
+
+.portal main form:has(input[type="search"]) button {
+  border-radius: 1.25rem;
+  height: 2.5rem;
+  background: var(--hub-accent-fill);
+  color: var(--hub-on-accent);
+}
+
+.portal main form:has(input[type="search"]) button:hover {
+  filter: brightness(1.12);
+}
+
+.list > li {
+  transition: background-color 150ms;
+}
+
+.list > li:hover {
+  background: color-mix(in srgb, var(--hub-highlight) 55%, transparent);
+}
+
+@media (max-width: 39.99rem) {
+  .filters { gap: 0.125rem; }
+  .filters a { font-size: 0.75rem; padding-inline: clamp(0.25rem, 1.9vw, 0.6rem); }
+}
+
+.portal main svg:global(.text-primary) {
+  color: var(--hub-accent);
+}

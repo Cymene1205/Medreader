@@ -349,11 +349,11 @@ export default function ChatPanel({
       {/* messages */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin p-3 space-y-3">
         {messages.length === 0 && !streaming && (
-          <div className="flex flex-col items-center justify-center py-8 text-muted-foreground/70 gap-2 text-center px-4">
-            <Bot className="h-7 w-7 opacity-30" />
-            <p className="text-xs">{paperId ? "提问当前文献，回答可引用知识库" : "从知识库提问，或导入一篇文献开始阅读"}</p>
+          <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-2 text-center px-4">
+            <span className="mb-1 grid size-11 place-items-center rounded-2xl bg-[var(--hub-highlight)] text-[var(--hub-accent)]"><Bot className="size-5" aria-hidden="true" /></span>
+            <p className="text-xs">{paperId ? "提问当前文献，回答可引用知识库" : "可以直接提问，也可以围绕文献提问"}</p>
             <p className="text-[10px]">
-              支持文字提问与图片提问（在 PDF 上框选图表后自动附加）
+              在 PDF 中框选图表，即可附图提问
             </p>
             {selectedText && (
               <div className="mt-2 text-[10px] text-primary/80 px-2 py-1 rounded bg-primary/5 border border-primary/20 max-w-full">

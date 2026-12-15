@@ -289,7 +289,7 @@ export default function OutlinePanel({
         type="button"
         onClick={() => onCollapsedChange?.(!collapsed)}
         className={cn(
-          "w-full px-3 py-2 flex items-center gap-2 text-left flex-shrink-0 transition-colors",
+          "w-full min-h-[45px] px-3 py-2 flex items-center gap-2 text-left flex-shrink-0 transition-colors",
           "hover:bg-slate-100/60 dark:hover:bg-slate-800/40",
           "border-b border-slate-200/70 dark:border-slate-800/60",
           "bg-gradient-to-r from-slate-50/80 to-slate-100/40 dark:from-slate-900/60 dark:to-slate-900/30"
@@ -337,11 +337,11 @@ export default function OutlinePanel({
 
             {/* 完全空闲：还没传 PDF */}
             {!loading && !outline && uploadStage === "idle" && (
-              <div className="flex flex-col items-center justify-center py-12 text-muted-foreground/70 gap-2 px-4 text-center">
-                <FileSearch className="h-6 w-6 opacity-40" />
-                <p className="text-xs">导入 PDF 后，Agent 将自动生成分析</p>
+              <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-2 px-4 text-center">
+                <span className="mb-1 grid size-11 place-items-center rounded-2xl bg-[var(--hub-highlight)] text-[var(--hub-accent)]"><FileSearch className="size-5" aria-hidden="true" /></span>
+                <p className="text-xs">导入文献后查看全文框架</p>
                 <p className="text-[10px]">
-                  4 层结构：问题与背景 · 论证主线 · 创新性 · 局限与机会
+                  问题与背景 · 论证主线<br />创新性 · 局限与机会
                 </p>
               </div>
             )}
