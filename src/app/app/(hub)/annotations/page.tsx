@@ -1,3 +1,5 @@
+import { HubTitle } from "../hub-title";
+import portal from "../portal.module.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, Highlighter, MessageSquareText, Search } from "lucide-react";
@@ -34,9 +36,9 @@ export default async function AnnotationLibraryPage({ searchParams }: { searchPa
 
   return (
     <div className="space-y-5">
-      <h1 className="font-serif-cn text-3xl font-semibold">批注库</h1>
+      <HubTitle icon={MessageSquareText} title="批注库" />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="标注类型" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+        <nav aria-label="标注类型" className={portal.filters}>
           {[{ id: "all", label: "全部" }, { id: "notes", label: "批注" }, { id: "highlights", label: "高亮" }].map(({ id, label }) => {
             const query = new URLSearchParams({ type: id });
             if (q) query.set("q", q);
@@ -49,19 +51,19 @@ export default async function AnnotationLibraryPage({ searchParams }: { searchPa
           <Button variant="outline" size="icon" type="submit" aria-label="搜索"><Search /></Button>
         </form>
       </div>
-      {papers.size === 0 && <p className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">{q ? "没有找到匹配的标注。" : "这里会显示你在原文 PDF 中保存的高亮和批注。"}</p>}
+      {papers.size === 0 && <p className={`${portal.panel} p-6 text-sm text-muted-foreground`}>{q ? "没有找到匹配的标注。" : "这里会显示你在原文 PDF 中保存的高亮和批注。"}</p>}
       {Array.from(papers, ([paperId, { title, entries }]) => (
-        <section key={paperId} className="overflow-hidden rounded-xl border bg-card">
-          <h2 className="border-b px-5 py-4 font-semibold"><Link href={paperLink(paperId)} className="hover:underline">{title}</Link></h2>
-          <ul className="divide-y">
+        <section key={paperId} className={`${portal.panel} overflow-hidden`}>
+          <h2 className={`${portal.panelTitle} font-serif-cn text-lg font-semibold`}><Link href={paperLink(paperId)} className="hover:underline">{title}</Link></h2>
+          <ul className={`${portal.list} divide-y`}>
             {entries.sort((a, b) => a.first - b.first).map((entry) => (
-              <li key={entry.id} className="grid items-start gap-2 px-5 py-4 sm:grid-cols-[9rem_1fr]">
-                <Link href={paperLink(paperId, entry.id)} className="inline-flex w-fit items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:underline">
+              <li key={entry.id} className="grid items-start gap-2 px-5 py-4 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                <Link href={paperLink(paperId, entry.id)} className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--hub-highlight)] px-3 py-1.5 text-xs font-medium text-[var(--hub-accent)] hover:underline">
                   {entry.note ? <MessageSquareText className="size-3.5" /> : <Highlighter className="size-3.5" />}
                   {entry.label} <ArrowUpRight className="size-3" />
                 </Link>
                 <div className="min-w-0">
-                  <blockquote className="whitespace-pre-wrap break-words border-l-2 border-amber-400 pl-3 text-sm text-muted-foreground">{entry.quote}</blockquote>
+                  <blockquote className="whitespace-pre-wrap break-words border-l-2 border-[var(--hub-accent)]/50 pl-3 text-sm leading-6 text-muted-foreground">{entry.quote}</blockquote>
                   {entry.note && <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{entry.note}</p>}
                 </div>
               </li>

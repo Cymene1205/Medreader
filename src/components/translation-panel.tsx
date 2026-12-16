@@ -101,12 +101,12 @@ export default function TranslationPanel({
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
         <div className="p-3 space-y-2.5">
           {!entries.length && (
-            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground/70 gap-2 text-center px-4">
-              <Languages className="h-6 w-6 opacity-30" />
-              <p className="text-xs">点击中间区域的段落</p>
-              <p className="text-[10px]">也可以在「原文 PDF」选中文字后点击「翻译」</p>
-              <p className="text-[10px] text-muted-foreground/60 mt-2">
-                翻译历史会保留在此面板，可上下滚动
+            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-2 text-center px-4">
+              <span className="mb-1 grid size-11 place-items-center rounded-2xl bg-[var(--hub-highlight)] text-[var(--hub-accent)]"><Languages className="size-5" aria-hidden="true" /></span>
+              <p className="text-xs">选中原文，查看翻译</p>
+              <p className="text-[10px]">在 PDF 中选词翻译，或点击智能解析中的段落</p>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                翻译记录会保留在这里
               </p>
             </div>
           )}

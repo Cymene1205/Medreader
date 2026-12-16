@@ -1,13 +1,14 @@
+import { HubTitle } from "../hub-title";
+import portal from "../portal.module.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Clock, FlaskConical, Lock } from "lucide-react";
+import { ArrowRight, Clock, FlaskConical, Lock, Trophy } from "lucide-react";
 import { currentUser } from "@/lib/current-user";
 import { db } from "@/lib/db";
 import { ensureCnsSeeded, parseQuestions, quickCase } from "@/lib/cns/seed";
 import { cnsCaseHref, readAttemptState, summarize } from "@/lib/cns/score";
 
-const panel =
-  "min-w-0 rounded-lg border border-[var(--hub-border)] bg-[var(--hub-surface)] p-4 sm:p-5";
+const panel = `${portal.panel} p-5 sm:p-6`;
 
 export const metadata = {
   title: "CNS 发表指南 · MedReader",
@@ -31,15 +32,7 @@ export default async function CnsIndexPage() {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <header className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--hub-accent)]">
-          CNS 发表指南
-        </p>
-        <h1 className="font-serif-cn text-3xl font-semibold sm:text-4xl">像审稿人一样读，像作者一样想</h1>
-        <p className="max-w-3xl text-sm leading-relaxed text-[var(--hub-secondary)]">
-          从研究问题到表型、机制证据和审稿。按章节训练，提交后可查看反馈和原文证据。
-        </p>
-      </header>
+      <HubTitle icon={Trophy} title="CNS 发表指南" description="像审稿人一样读，像作者一样想。按章节练习，提交后查看反馈和原文证据。" />
 
       <div className="grid gap-4 sm:grid-cols-2">
         {cases.map((item) => {
@@ -52,8 +45,8 @@ export default async function CnsIndexPage() {
           const pct = full.total ? Math.round((full.passed / full.total) * 100) : 0;
           return (
             <article key={item.id} className={panel}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-[1_1_12rem]">
                   <h2 className="font-serif-cn text-xl font-semibold leading-snug">{item.title}</h2>
                   {item.subtitle ? (
                     <p className="mt-1 text-sm text-[var(--hub-secondary)]">{item.subtitle}</p>
@@ -84,7 +77,7 @@ export default async function CnsIndexPage() {
 
               <Link
                 href={cnsCaseHref(item.slug, "full")}
-                className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--hub-accent)] hover:underline"
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--hub-accent-fill)] px-4 py-2 text-sm font-medium text-[var(--hub-on-accent)] transition-shadow hover:shadow-md"
               >
                 {full.finished ? "查看成就与接收邮件" : full.answered > 0 ? "继续完整案例" : "查看章节"}
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -102,7 +95,7 @@ export default async function CnsIndexPage() {
           );
         })}
 
-        <article className={`${panel} border-dashed`}>
+        <article className={`${panel} border-dashed self-start`}>
           <div className="flex items-center gap-2 text-[var(--hub-secondary)]">
             <Lock className="size-4" aria-hidden="true" />
             <span className="text-sm font-medium">下一例正在排版</span>

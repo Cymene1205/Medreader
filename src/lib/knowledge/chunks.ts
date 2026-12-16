@@ -38,20 +38,33 @@ function indexAliases(entries: readonly DictionaryEntry[]) {
     const pattern = /\p{Script=Han}/u.test(normalized)
       ? literal
       : `(?<![\\p{Script=Latin}\\p{N}])${literal}(?![\\p{Script=Latin}\\p{N}])`;
-    return { entry, alias, regex: new RegExp(pattern, /^[A-Z0-9]{2,4}$/.test(normalized) ? "u" : "iu") };
+    // eGFR（肾功能指标）和 EGFR（受体）只差首字母大小写。
+    const caseSensitive = normalized === "eGFR" || /^[A-Z0-9]{2,4}$/.test(normalized);
+    return { entry, alias: normalized, regex: new RegExp(pattern, caseSensitive ? "u" : "iu") };
   }));
 }
 
 const bundledAliases = indexAliases(dictionary);
 
-export function matchingTerms(query: string, personalTerms: DictionaryEntry[] = []) {
+export function matchingTerms(query: string, personalTerms: DictionaryEntry[] = [], personalOnly = false) {
   const normalized = query.normalize("NFKC");
-  const matches = [...indexAliases(personalTerms), ...bundledAliases].filter(({ regex }) => regex.test(normalized));
-  const terms = new Map<string, DictionaryEntry>();
-  for (const { entry } of matches.sort((a, b) => b.alias.length - a.alias.length)) {
-    terms.set(entry.id, entry);
+  const aliases = indexAliases(personalTerms);
+  if (!personalOnly) aliases.push(...bundledAliases);
+  const matches = aliases.filter(({ regex }) => regex.test(normalized));
+  const terms = new Map<string, DictionaryEntry & { exact: boolean }>();
+  for (const { entry, alias } of matches.sort((a, b) => b.alias.length - a.alias.length)) {
+    if (!terms.has(entry.id)) terms.set(entry.id, { ...entry, exact: alias.length === normalized.length });
   }
-  return [...terms.values()];
+  // Token and vector retrieval can bring back case variants that did not
+  // match the question. Keep both entries if both are explicitly mentioned.
+  const matchedForms = new Set(matches.map(({ alias }) => alias.toLowerCase()));
+  const conflicts = new Set<string>();
+  for (const { entry, alias, regex } of aliases) {
+    if (!regex.ignoreCase && !terms.has(entry.id) && matchedForms.has(alias.toLowerCase())) {
+      conflicts.add(entry.id);
+    }
+  }
+  return { terms: [...terms.values()], conflicts };
 }
 
 const MAX_PART = 1400;

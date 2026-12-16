@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { ArrowUpRight, BookOpen, ChevronDown, LogOut, Settings2, UserRound } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChevronDown, Info, LogOut, Settings2, UserRound } from "lucide-react";
 import LLMSettingsDialog, { loadSettings, PROVIDER_PRESETS } from "@/components/llm-settings-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -32,20 +32,20 @@ export function ReaderHubHeader({ account, serverModel }: { account: string; ser
 
   return (
     <header className="relative z-20 border-b border-[var(--hub-border)] bg-[var(--hub-surface)] md:sticky md:top-0">
-      <div className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:px-7 lg:px-9">
-        <Link href={READER_HOME} className="mr-auto flex items-center gap-2.5 font-semibold tracking-tight">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-[var(--hub-accent-fill)] text-[var(--hub-on-accent)]"><BookOpen className="size-4" /></span>
+      <div className="flex min-h-16 flex-wrap items-center gap-x-1 gap-y-1.5 px-3 py-2.5 sm:gap-x-3 sm:px-7 lg:px-9">
+        <Link href={READER_HOME} className="mr-auto flex items-center gap-2.5 font-semibold tracking-tight sm:text-lg">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-white/15 ring-1 ring-inset ring-white/20"><BookOpen className="size-4" /></span>
           MedReader
         </Link>
-        <Button variant="ghost" asChild size="sm"><Link href="/">了解项目 <ArrowUpRight className="size-3.5" /></Link></Button>
+        <Button variant="ghost" asChild size="sm"><Link href="/" aria-label="了解项目"><span className="hidden sm:inline">了解项目</span> <ArrowUpRight className="hidden size-3.5 sm:inline" /><Info className="size-4 sm:hidden" /></Link></Button>
         <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
-          <Settings2 /> 模型与 API
-          <span className="hidden max-w-32 truncate text-xs font-normal text-muted-foreground sm:inline" title={model}>{model || "未配置"}</span>
+          <Settings2 /> <span className="hidden sm:inline">模型与 API</span><span className="sm:hidden">模型</span>
+          <span className="hidden max-w-32 truncate text-xs font-normal text-white/75 lg:inline" title={model}>{model || "未配置"}</span>
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" title={account}>
-              <UserRound /><span className="hidden max-w-32 truncate md:inline">{account}</span><span className="md:hidden">账号</span><ChevronDown className="size-3.5" />
+            <Button variant="ghost" size="sm" title={account} aria-label="账号菜单">
+              <UserRound /><span className="hidden max-w-32 truncate md:inline">{account}</span><ChevronDown className="hidden size-3.5 sm:inline" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

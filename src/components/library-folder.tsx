@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FileText, FolderOpen, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import portal from "@/app/app/(hub)/portal.module.css";
 import { cn } from "@/lib/utils";
 
 type FolderFile = { name: string; version: string; status: string | null };
@@ -127,7 +128,7 @@ export function LibraryFolder() {
       {error && <p role="alert" className="whitespace-pre-line rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm break-words text-destructive">{error}</p>}
       {message && <p role="status" className="text-sm text-primary">{message}</p>}
       {folder?.directory && (
-        <div className={cn("flex flex-wrap items-center justify-between gap-4 rounded-xl border-2 border-dashed bg-card p-5", dragging && "border-primary bg-primary/5")}
+        <div className={cn("flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-dashed border-[var(--hub-accent)]/40 bg-linear-to-r from-[var(--hub-highlight)] to-[var(--hub-surface)] p-5 sm:px-6", dragging && "border-primary ring-2 ring-primary/30")}
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes("Files")) return;
             event.preventDefault();
@@ -135,8 +136,8 @@ export function LibraryFolder() {
           }}
           onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
           onDrop={(event) => { event.preventDefault(); setDragging(false); void addFiles(Array.from(event.dataTransfer.files)); }}>
-          <div className="flex items-center gap-3"><Upload className="size-5 text-primary" /><div><p className="text-sm font-medium">拖拽 PDF 到这里</p><p className="mt-0.5 text-xs text-muted-foreground">单份文件最多 50 MB</p></div></div>
-          <Button disabled={busy} onClick={() => input.current?.click()}>{busy ? <Loader2 className="animate-spin" /> : <Upload />}添加 PDF</Button>
+          <div className="flex items-center gap-3"><Upload className="size-11 rounded-xl border bg-card p-2.5 text-[var(--hub-accent)]" /><div><p className="text-sm font-medium">拖拽 PDF 到这里</p><p className="mt-0.5 text-xs text-muted-foreground">单份文件最多 50 MB</p></div></div>
+          <Button className="rounded-full has-[>svg]:px-5" disabled={busy} onClick={() => input.current?.click()}>{busy ? <Loader2 className="animate-spin" /> : <Upload />}添加 PDF</Button>
           <input ref={input} hidden type="file" accept=".pdf,application/pdf" multiple onChange={(event) => {
             const files = Array.from(event.currentTarget.files ?? []);
             event.currentTarget.value = "";
@@ -147,13 +148,13 @@ export function LibraryFolder() {
       {loading && <p role="status" className="text-sm text-muted-foreground">正在读取文件列表…</p>}
       {folder && !folder.error && !loading && folder.files.length === 0 && <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">{folder.directory ? "文件夹里还没有 PDF。" : "从本机桌面快捷方式打开 MedReader，即可使用文献文件夹。"}</p>}
       {Boolean(folder?.files.length) && (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className={cn(portal.panel, portal.list, "divide-y overflow-hidden")}>
           {folder?.files.map((file) => (
             <li key={file.name} className="flex items-center gap-2 px-3 py-2 sm:px-4">
               <Link href={`/app?${new URLSearchParams({ source: file.name })}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
                 <FileText className="size-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 break-words text-sm font-medium">{file.name}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{fileAction(file.status)}</span>
+                <span className="shrink-0 rounded-full bg-[var(--hub-highlight)] px-2.5 py-1 text-xs text-[var(--hub-accent)]">{fileAction(file.status)}</span>
               </Link>
               {folder.native && <Button variant="ghost" size="icon" disabled={busy || loading} aria-label={`将 ${file.name} 移到废纸篓`} onClick={() => setTrash(file)}><Trash2 /></Button>}
             </li>

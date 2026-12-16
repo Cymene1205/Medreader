@@ -25,8 +25,25 @@ export const knowledgeKinds: Record<KnowledgeKind, string> = {
   paper: "论文",
 };
 
-export function knowledgeLink(documentId: string, position?: number) {
-  return `${KNOWLEDGE_PATH}?doc=${encodeURIComponent(documentId)}${position === undefined ? "" : `#part-${position}`}`;
+export type KnowledgeFilter = { kind?: KnowledgeKind | "mine"; q?: string };
+
+function knowledgeParams({ kind, q }: KnowledgeFilter = {}) {
+  const params = new URLSearchParams();
+  if (kind) params.set("kind", kind);
+  if (q) params.set("q", q);
+  return params;
+}
+
+export function knowledgeListLink(filter: KnowledgeFilter) {
+  const params = knowledgeParams(filter);
+  return params.size ? `${KNOWLEDGE_PATH}?${params}` : KNOWLEDGE_PATH;
+}
+
+export function knowledgeLink(documentId: string, position?: number, filter?: KnowledgeFilter) {
+  const params = knowledgeParams(filter);
+  params.set("doc", documentId);
+  const anchor = position === undefined ? "" : `#part-${position}`;
+  return `${KNOWLEDGE_PATH}?${params}${anchor}`;
 }
 
 export function citedAnswer(answer: string, candidates: KnowledgeCitation[]) {
