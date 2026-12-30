@@ -221,7 +221,8 @@ async function callOnePart(
     }
     return { summary, detail, subsections };
   } catch (e) {
-    console.warn(`[analyze] ${action} failed:`, e);
+    if (e instanceof Error && /LLM error (401|403)/.test(e.message)) throw e;
+    console.warn(`[analyze] ${action} failed`);
     return null;
   }
 }
@@ -285,13 +286,13 @@ export async function POST(req: NextRequest) {
       "";
     if (!sourceText) {
       return NextResponse.json(
-        { error: "No paper text available — MinerU parse may still be in progress" },
+        { error: "暂无可分析的正文，请等待解析完成或导入带文字层的 PDF。" },
         { status: 400 }
       );
     }
 
     // Prefer the DB-stored title (which is the real paper title extracted
-    // from MinerU blocks after parsing — see /api/upload). Fall back to the
+    // from PDF blocks after parsing — see /api/upload). Fall back to the
     // filename passed by the client only if the DB title is missing.
     // The client sends `title = file.name` which is just the PDF filename
     // and is a poor title — but we keep it as a last-resort fallback.
@@ -302,6 +303,7 @@ export async function POST(req: NextRequest) {
     if (paper.analysisJson && force !== true) {
       try {
         analysis = JSON.parse(paper.analysisJson) as AnalysisJson;
+        if (!Array.isArray(analysis.failedParts)) analysis.failedParts = [];
         // Sync the title — older analyses may have stored the PDF filename
         // as the title (before extractPaperTitle was added). Always prefer
         // the current DB title so the UI shows the real paper title.
@@ -335,6 +337,8 @@ export async function POST(req: NextRequest) {
       // Partial retry — only run the requested part
       if (["questionBackground", "novelty", "limitsOpportunities"].includes(retryPart)) {
         partsToRun.push(retryPart);
+      } else {
+        return NextResponse.json({ error: "无效的分析部分" }, { status: 400 });
       }
     } else {
       // Full run — only if not all parts already done
@@ -346,7 +350,9 @@ export async function POST(req: NextRequest) {
         // Return cache — figures + spine may still be in progress, that's OK
         return NextResponse.json({ outline: analysis, cached: true });
       }
-      partsToRun.push("questionBackground", "novelty", "limitsOpportunities");
+      for (const key of ["questionBackground", "novelty", "limitsOpportunities"] as const) {
+        if (!analysis[key]) partsToRun.push(key);
+      }
     }
 
     // Fire the 3 calls in parallel (or just the one for partial retry)
@@ -472,7 +478,8 @@ export async function POST(req: NextRequest) {
               throw new Error("Invalid limitsOpportunities response");
             }
           } catch (e) {
-            console.warn("[analyze] limitsOpportunities failed:", e);
+            if (e instanceof Error && /LLM error (401|403)/.test(e.message)) throw e;
+            console.warn("[analyze] limitsOpportunities failed");
             analysis.limitsOpportunities = null;
             if (!analysis.failedParts.includes("limitsOpportunities")) {
               analysis.failedParts.push("limitsOpportunities");
@@ -482,7 +489,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await Promise.all(tasks);
+    // Never turn a failed regeneration into an empty saved outline.
+    const attempts = await Promise.allSettled(tasks);
+    if (attempts.some((result) => result.status === "rejected" && /LLM error (401|403)/.test(String(result.reason)))) {
+      return NextResponse.json({ error: "模型鉴权失败，请检查模型设置中的 API Key 和接口地址" }, { status: 422 });
+    }
+    if (attempts.some((result) => result.status === "rejected")) {
+      return NextResponse.json({ error: "分析未能完成，原有结果已保留，请重试。" }, { status: 502 });
+    }
+    const failures = partsToRun.filter((key) => analysis.failedParts.includes(key));
+    if (failures.length === partsToRun.length || (paper.analysisJson && force && failures.length)) {
+      return NextResponse.json({ error: "模型未返回完整分析，原有结果已保留。请检查模型设置后重试。" }, { status: 502 });
+    }
 
     // Persist analysisJson to DB
     await db.paper.update({
@@ -546,6 +564,7 @@ export async function GET(req: NextRequest) {
     if (paper.analysisJson) {
       try {
         analysis = JSON.parse(paper.analysisJson) as AnalysisJson;
+        if (!Array.isArray(analysis.failedParts)) analysis.failedParts = [];
       } catch {
         analysis = null;
       }

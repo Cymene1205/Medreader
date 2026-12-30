@@ -61,7 +61,7 @@ const CITATION_RE =
  * We need this so we can compute the pageIndex for any citation by
  * looking at the last "[Page N]" marker that appears before it.
  *
- * The text format from MinerU/markdown is:
+ * Support both local page headings and legacy markers:
  *   ...
  *   [Page 3]
  *   ...body text of page 3...
@@ -71,10 +71,10 @@ const CITATION_RE =
  */
 function buildPageIndexMap(text: string): Array<{ offset: number; page: number }> {
   const map: Array<{ offset: number; page: number }> = [];
-  const re = /\[Page\s+(\d+)\]/gi;
+  const re = /(?:\[Page\s+(\d+)\]|^#{1,6}\s*第\s*(\d+)\s*页\s*$)/gim;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
-    map.push({ offset: m.index, page: parseInt(m[1], 10) });
+    map.push({ offset: m.index, page: parseInt(m[1] ?? m[2], 10) });
   }
   return map;
 }
@@ -239,7 +239,7 @@ export async function buildCitationsAndStore(
   });
   if (!paper) return [];
 
-  // Prefer markdown (MinerU) — it has clean "[Page N]" markers preserved
+  // Prefer markdown with page markers
   // and is more faithful to the original layout. Fall back to parsedText
   // (pdfjs) which has the same markers but messier text.
   const source = paper.markdown || paper.parsedText || "";

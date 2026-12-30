@@ -30,9 +30,9 @@ const STAGES: Stage[] = [
     title: "MVP · 单机可用的 AI 文献阅读 Agent",
     status: "done",
     items: [
-      { name: "五面板协同工作区", detail: "PDF 原文 / 智能解析 / 思维导图 / Agent 提问 / 全文框架", done: true },
+      { name: "五面板协同工作区", detail: "PDF 原文 / 段落对照 / 思维导图 / Agent 提问 / 全文框架", done: true },
       { name: "四维度结构化分析", detail: "问题与背景 · 论证主线 · 创新性 · 局限与机会", done: true },
-      { name: "MinerU + DeepSeek 接入", detail: "PDF → Markdown → 结构化 JSON → 对话上下文", done: true },
+      { name: "PDF.js + DeepSeek 接入", detail: "PDF → Markdown → 结构化 JSON → 对话上下文", done: true },
       { name: "NextAuth + SQLite + Prisma", detail: "邮箱密码登录 / 个人文献库 / 用量配额", done: true },
     ],
   },

@@ -3,12 +3,12 @@
 **MedReader Agent** 是一个把「读图 / 翻译 / 问答 / 原文定位」收进一个界面的医学文献 AI 阅读器。本地运行时，PDF、账号、批注都保存在你自己的电脑上。
 
 - 仓库：<https://github.com/Cymene1205/Medreader>
-- 版本：v0.3.4（npm 包名 `medreader-agent`）
+- 版本：v0.4.0（npm 包名 `medreader-agent`）
 - 系统：macOS 12+（Apple Silicon / Intel）· Windows 10 / 11（64 位）
 - 时间：首次安装约 5–15 分钟（取决于网络）
 - 空间：约 2 GB（依赖 + 构建产物）
 
-> 本版新增 **CNS 发表指南**：7 章、56 题的案例式阅读训练。读数据题直接对照原文图，完成后生成期刊式成就封面。用法见第 4 节。
+> 另有 **CNS 发表指南**：7 章、56 题的案例式阅读训练。读数据题直接对照原文图，完成后生成期刊式成就封面。用法见第 4 节。
 
 ---
 
@@ -19,7 +19,7 @@
 1. 一台 macOS 或 Windows 10/11 电脑，能联网；
 2. **Node.js 22.13+** 和 **Git**；
 3. 至少 2 GB 可用磁盘空间；
-4. 一个 [DeepSeek](https://platform.deepseek.com) 账号（充值几元即可，按量计费）。不填 API Key 也能浏览文献、做选择题，但 AI 分析、翻译、开放题评分不可用；
+4. 选配文本和视觉模型。单纯阅读、解析、标注和做选择题无需 API Key。
 5. 一个能在终端执行命令的 AI Agent（Claude Code / Codex / DeepSeek Harness 等），或者你自己会复制粘贴命令。
 
 按系统准备环境：
@@ -79,7 +79,7 @@ npm run setup:local
 
 - 检查 Node 版本（macOS 还会编译文件夹书签工具）；
 - 安装依赖（`npm ci`，约 900 个包）；
-- 生成 `.env`（随机 `NEXTAUTH_SECRET`，`PDF_PARSE_MODE=local`）；
+- 生成 `.env`（随机 `NEXTAUTH_SECRET`）；
 - 建数据库，并把已有 PDF 建立索引；
 - 创建桌面文件夹 `MedReader 文献`；
 - 构建生产版本并启动，自动打开 <http://localhost:3000/login>；
@@ -101,9 +101,9 @@ npm run setup:local
 
 ## 3. 配置 API
 
-AI 功能需要你自己提供模型 API。**文本模型是必需的**，图像和云端解析可选。
+PDF 阅读和结构化解析可直接使用。翻译、问答和分析需要配置相应的模型。
 
-### 3.1 文本模型（必需）
+### 3.1 使用 AI 功能时配置文本模型
 
 用于 AI 分析、翻译、大纲、Agent 提问，以及 CNS 开放题评分。（DeepSeek 的 `deepseek-flash` 也原生支持图片，见 3.2。）
 
@@ -135,19 +135,9 @@ AI 功能需要你自己提供模型 API。**文本模型是必需的**，图像
 
 文本模型和图像模型可以分别用不同服务商，互不影响。配置保存在浏览器本地，换浏览器需重填。
 
-### 3.3 云端 PDF 解析（可选）
+### 3.3 本地 PDF 解析
 
-新安装默认 `PDF_PARSE_MODE=local`：直接在本机提取文字和图表页面，**不需要 MinerU，也不消耗额度**。扫描版 PDF 或需要更精准的图表 / OCR 时再开云端：
-
-1. 打开 <https://mineru.net> → 注册 → 「API 管理」→ 创建 Token；
-2. 编辑项目目录里的 `.env`，改两行：
-
-```ini
-MINERU_API_TOKEN=sk-你的token
-PDF_PARSE_MODE=mineru
-```
-
-3. 停止并重新启动：桌面「停止MedReader」→「启动MedReader」，或 `npm run stop:local` + `npm run start:local`。
+导入的文件由运行 MedReader 的设备解析。程序通过 PDF.js 获取标题、段落、页码和图注，按版面裁出插图。边界不明确时显示原页预览。在全文框架的图表卡片里点击「查看图注」，再选「问这张图」可附图提问。
 
 ### 3.4 完全本地模型（可选）
 
@@ -161,7 +151,7 @@ PDF_PARSE_MODE=mineru
 
 ---
 
-## 4. CNS 发表指南（本版新增）
+## 4. CNS 发表指南
 
 左侧导航 **「CNS 指南」** 是一套「像审稿人一样读、像作者一样想」的案例式训练：把一个真实研究从选题到审稿拆成 7 章、56 题，做完会按首次通过率生成期刊式成就封面。
 
@@ -199,13 +189,10 @@ PDF_PARSE_MODE=mineru
 1. 把 PDF 放进桌面的 **「MedReader 文献」** 文件夹（或任意位置）；
 2. 网页「阅读首页」→ 右上角 **「导入 PDF」**；
 3. 弹窗里选「待读文献」中的文件，或点「选择其他 PDF」从别处选；
-4. 解析完成后：
-
-   - 左侧：全文框架 / 大纲；
-   - 中间：原文 PDF、图表卡片、思维导图；
-   - 右侧：Agent 提问、翻译、标注；
-   - 在原文里选中文字，可以高亮、写批注、翻译；
-   - 顶部可以下载 Markdown 分析稿或思维导图 HTML。
+4. 打开原文后，右侧「段落对照」显示当前页正文。点击 PDF 正文选中对应段落，点击译文回到 PDF 高亮整段。长段可点击「展开原文」，折叠状态也会翻译整段。跨页段落的页码可以单独点击。
+5. 按需选择「翻译本段」「翻译本页」或「全文翻译」。默认折叠部分出版信息、脚注与图内小字，勾选后可加入翻译。全文翻译可中途停止。已保存的译文在同一账号、文献与模型下会复用。数字、术语和统计阈值的提示仅供核对。
+6. 在原文中拖选文字，可高亮、批注或追问。点击段落下方的「追问」会将整段带到 Agent 浮窗。框选图片也可提问。浮窗可收起，电脑上还可以展开到右侧全栏。
+7. 左侧按页导航，点击「生成分析」后可查看全文框架、图表和思维导图。顶部可下载分析稿或思维导图。
 
 「文献」页管理在读 / 已读，「批注」页汇总所有标注，「知识库」页可以检索已解析论文与词条。
 
@@ -232,7 +219,7 @@ PDF_PARSE_MODE=mineru
 | 内容 | macOS | Windows |
 |---|---|---|
 | 你的原始 PDF | 桌面 `MedReader 文献` | 桌面 `MedReader 文献` |
-| 账号、阅读记录、批注、PDF 副本、CNS 练习进度 | `~/Library/Application Support/MedReader/` | `%LOCALAPPDATA%\MedReader\` |
+| 账号、阅读记录、批注、译文、PDF 副本、CNS 练习进度 | `~/Library/Application Support/MedReader/` | `%LOCALAPPDATA%\MedReader\` |
 | 运行日志 | `~/Library/Application Support/MedReader/local-server.log` | `%LOCALAPPDATA%\MedReader\local-server.log` |
 | 密钥与端口配置 | 项目目录 `.env` | 项目目录 `.env` |
 
@@ -244,23 +231,20 @@ Windows 上可以在文件资源管理器地址栏输入 `%LOCALAPPDATA%\MedRead
 
 ## 8. 升级到新版本
 
-macOS / Windows 相同（先关掉正在读的网页）：
+请先保存未提交的笔记。在原来克隆的 `Medreader` 目录执行 `npm run stop:local`。按第 7 节备份数据目录、原始 PDF 和项目里的 `.env`。旧安装可能将数据库和上传文件放在项目目录，以 `.env` 的 `DATABASE_URL` 和 `UPLOADS_DIR` 为准。
+
+确认 `git status --short` 没有需要保留的本地改动，然后逐行执行以下命令。任何一步报错都请暂停，保留备份和错误信息。
 
 ```sh
-cd Medreader
-git pull
+git pull --ff-only
 npm ci
 npx prisma db push
+node --env-file=.env --import tsx scripts/index-paper-pdfs.ts
 npm run build
-npm run stop:local
 npm run start:local
 ```
 
-数据库和阅读记录在系统数据目录里，升级不会丢。若旧论文的图表缺失，再执行一次：
-
-```sh
-npx tsx --env-file=.env scripts/index-paper-pdfs.ts
-```
+v0.4.0 新增译文缓存表。数据库同步时若提示会删除数据，请暂停检查。索引脚本为旧文件补充识别记录，方便重复导入时找到同一篇论文。通过 ZIP 安装的用户请按[本地部署说明](../LOCAL_DEPLOY.md#已有部署升级)处理。
 
 升级后如果页面还是旧版本，强制刷新一次浏览器（macOS `Cmd + Shift + R`，Windows `Ctrl + Shift + R`）。
 
@@ -278,7 +262,11 @@ npx tsx --env-file=.env scripts/index-paper-pdfs.ts
 | 3000 端口被别的程序占用 | 关掉占用 3000 的程序再启动；如果占用者就是 MedReader，启动器会自动复用它 |
 | 页面打不开 / 启动失败 | 看 `local-server.log`（第 7 节路径），再 `npm run start:local` |
 | 构建很慢或失败 | 关闭其他吃内存的程序，确认磁盘至少剩 2 GB，再执行 `npm run build` |
-| 导入后一直解析失败 | 扫描版 PDF 需开云端解析（3.3）；或删掉该论文重新导入 |
+| 不显示原文，但能下载 | 强制刷新并试「按页看图」。从源码升级的电脑需在项目目录执行 `npm ci` 和 `npm run build`，随后重新启动。无需单独安装 PDF.js。 |
+| 原件缺失或已损坏 | 在同一账号重新导入相同内容的 PDF。如果已有文件识别记录，系统会补回副本并沿用原论文编号、标注和译文。仅修复原文不会重建缺失的图表图片。没有识别记录的旧文献请优先恢复备份。 |
+| 正文缺行或串栏 | 先勾选包含出版信息、脚注与图内小字，核对 PDF。复杂跨栏排版仍可能需要手动框选或用选段追问。 |
+| 提示模型鉴权失败 | 在「模型设置」核对所选服务、模型名、接口地址和密钥，测试连接。原文阅读可继续使用。 |
+| 扫描件没有正文 | 可查看原页并选图提问。翻译和全文分析需要带 OCR 文字层的 PDF。 |
 | 提示 `LLM API key 未配置` | 右上角「模型设置」重填 Key；确认账号有余额 |
 | CNS 开放题一直「评审中」 | 文本模型未配置或超时；到「模型设置」检查 Key 后重试 |
 | 做完 CNS 没看到封面 | 需要全部题目通过后才会进入成就页；刷新页面再试 |
@@ -299,10 +287,11 @@ npx tsx --env-file=.env scripts/index-paper-pdfs.ts
 
 ## 11. 隐私说明
 
-- PDF、账号、批注、数据库、CNS 练习进度都只在本机；
-- 只有你主动点击分析 / 翻译 / 提问 / 提交开放题时，相关文本（或图表截图）才会发送到你在「模型设置」里选择的服务商；
-- 想完全不出本机，用 Ollama（3.4）；想完全离线阅读，不配 API 也能导入、看原文、做 CNS 的选择与读图题。
+- 账号、批注、译文缓存、PDF 和图片保存在 MedReader 部署设备上。解析过程不会把 PDF 转交第三方解析服务。
+- 翻译、生成分析、展开待解读的图表、向 Agent 提问或提交开放题时，会将相关文字或图片发送到配置的模型服务。可选的向量检索会把查询与相关文本片段发送到配置的向量接口。
+- 分享链接前请确认接收者有权阅读文献。同一部署中，持有链接并已登录的用户可以打开原文。
+- 日常阅读与标注不需要配置模型。使用本地模型时，请同时检查文本、视觉和向量服务地址。
 
 ---
 
-*MedReader Agent v0.3.4 · MIT License · <https://github.com/Cymene1205/Medreader>*
+*MedReader Agent v0.4.0 · MIT License · <https://github.com/Cymene1205/Medreader>*

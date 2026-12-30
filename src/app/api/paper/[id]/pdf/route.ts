@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { currentUser } from "@/lib/current-user";
 import { db } from "@/lib/db";
 import { readFile } from "fs/promises";
 import path from "path";
@@ -24,7 +25,7 @@ export const runtime = "nodejs";
  *   Content-Type: application/pdf and inline Content-Disposition so the
  *   browser knows to treat it as a PDF (downloadable + renderable).
  *
- * Caching: 5 minutes browser cache + ETag based on file mtime/size.
+ * Caching: 5 minutes in the browser.
  *   PDFs are immutable once uploaded, so caching is safe.
  *
  * Error handling:
@@ -34,11 +35,22 @@ export const runtime = "nodejs";
  *   - Read error → 500 JSON
  */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
+
+    const requested = req.nextUrl.searchParams.get("page");
+    const page = Number(requested);
+    if (requested !== null) {
+      if (!Number.isSafeInteger(page) || page < 1) {
+        return NextResponse.json({ error: "页码无效" }, { status: 400 });
+      }
+      if (!(await currentUser())) {
+        return NextResponse.json({ error: "请先登录" }, { status: 401 });
+      }
+    }
 
     const paper = await db.paper.findUnique({
       where: { id },
@@ -77,6 +89,25 @@ export async function GET(
         { error: "PDF file not found on disk" },
         { status: 404 }
       );
+    }
+
+    if (requested !== null) {
+      try {
+        const { pdfPageImage } = await import("@/lib/pdf-page-image");
+        const image = await pdfPageImage(buffer, page);
+        if (!image) return NextResponse.json({ error: "页码超出范围" }, { status: 400 });
+        return new NextResponse(image.png as unknown as BodyInit, {
+          headers: {
+            "Content-Type": "image/png",
+            "X-Pdf-Pages": String(image.pages),
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      } catch (error) {
+        console.warn("[paper/pdf] page preview failed", error);
+        return NextResponse.json({ error: "无法生成预览，请用系统阅读器打开原件" }, { status: 422 });
+      }
     }
 
     const safeTitle = (paper.title || "paper")

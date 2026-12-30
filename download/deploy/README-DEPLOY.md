@@ -1,8 +1,8 @@
 # MedReader 部署手册 — 磁盘清理 + 一键部署
 
-> 目标服务器：阿里云 ECS `47.253.133.131`（2 vCPU / 2 GiB / 40 GiB ESSD）
+> 目标服务器：阿里云 ECS `medreader.example.com`（2 vCPU / 2 GiB / 40 GiB ESSD）
 > 部署方式：本地打包 → scp 上传 → 服务器 Docker 部署
-> 访问地址：`http://47.253.133.131:3000`
+> 访问地址：`http://medreader.example.com:3000`
 
 ---
 
@@ -23,7 +23,7 @@
 [本地]   打包代码 → scp 上传 3 个文件到服务器 /opt/
 [服务器] 清磁盘   → sudo bash cleanup.sh
 [服务器] 部署     → sudo bash deploy-from-tarball.sh
-[浏览器] 访问     → http://47.253.133.131:3000
+[浏览器] 访问     → http://medreader.example.com:3000
 ```
 
 预计耗时：清理 1 分钟、上传 30 秒、部署 3-5 分钟（首次构建 Docker 镜像）。
@@ -39,14 +39,14 @@
 scp /home/z/my-project/download/deploy/medreader.tar.gz \
     /home/z/my-project/download/deploy/cleanup.sh \
     /home/z/my-project/download/deploy/deploy-from-tarball.sh \
-    admin@47.253.133.131:/opt/
+    admin@medreader.example.com:/opt/
 ```
 
 > 如果你的私钥没加进 ssh-agent，加 `-i ~/.ssh/your_key`：
 > ```bash
 > scp -i ~/.ssh/id_ed25519 \
 >     /home/z/my-project/download/deploy/{medreader.tar.gz,cleanup.sh,deploy-from-tarball.sh} \
->     admin@47.253.133.131:/opt/
+>     admin@medreader.example.com:/opt/
 > ```
 
 ---
@@ -56,7 +56,7 @@ scp /home/z/my-project/download/deploy/medreader.tar.gz \
 SSH 登服务器，跑清理脚本：
 
 ```bash
-ssh admin@47.253.133.131
+ssh admin@medreader.example.com
 cd /opt
 sudo bash cleanup.sh
 ```
@@ -104,7 +104,7 @@ sudo bash deploy-from-tarball.sh
 ```
 [deploy] ============================================================
 [deploy]   MedReader Agent is running
-[deploy]   →  http://47.253.133.131:3000
+[deploy]   →  http://medreader.example.com:3000
 [deploy] ============================================================
 ```
 
@@ -112,13 +112,13 @@ sudo bash deploy-from-tarball.sh
 
 ## 第 4 步：浏览器访问
 
-打开 `http://47.253.133.131:3000`，应该看到 MedReader 首页。
+打开 `http://medreader.example.com:3000`，应该看到 MedReader 首页。
 
 ### 如果访问不通
 
 1. **先确认容器在跑**：
    ```bash
-   ssh admin@47.253.133.131
+   ssh admin@medreader.example.com
    docker compose ps               # 应显示 medreader  Up (healthy)
    docker compose logs --tail=50   # 看有没有报错
    ```
@@ -138,7 +138,7 @@ sudo bash deploy-from-tarball.sh
 ## 后续运维
 
 ```bash
-ssh admin@47.253.133.131
+ssh admin@medreader.example.com
 cd /opt/medreader
 
 # 看实时日志
@@ -228,7 +228,7 @@ cd /opt/medreader && docker compose restart
 - `deploy-from-tarball.sh` 部署前会自动备份这两个目录
 - `.env.production` 不会被 tar 包覆盖（独立排除）
 - 服务器 SSH 仍用你的 ed25519 公钥（`admin@medreader-server`）认证
-- Docker 容器以 `node:20-alpine` 非 root 用户跑，限制了 1.5 GiB 内存 + 1.5 CPU
+- Docker 容器以 `node:22-alpine` 非 root 用户跑，限制了 1.5 GiB 内存 + 1.5 CPU
 
 ---
 
@@ -237,14 +237,14 @@ cd /opt/medreader && docker compose restart
 ```bash
 # 本地
 scp /home/z/my-project/download/deploy/{medreader.tar.gz,cleanup.sh,deploy-from-tarball.sh} \
-    admin@47.253.133.131:/opt/
+    admin@medreader.example.com:/opt/
 
 # 服务器
-ssh admin@47.253.133.131
+ssh admin@medreader.example.com
 cd /opt
 sudo bash cleanup.sh
 sudo bash deploy-from-tarball.sh
 
 # 浏览器
-# http://47.253.133.131:3000
+# http://medreader.example.com:3000
 ```

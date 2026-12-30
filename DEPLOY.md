@@ -1,10 +1,10 @@
 # MedReader Agent — 部署到服务器
 
-> 目标服务器：阿里云 ECS `47.253.133.131`（2 vCPU / 2 GiB / 40 GiB ESSD）
-> 部署方式：Docker Compose
-> 访问方式：`http://47.253.133.131:3000`
+本指南适用于 Docker Compose。个人电脑请使用[本地快速开始](docs/QUICKSTART.zh-CN.md)。
 
----
+将文中的 `medreader.example.com` 替换为自己的地址。首次部署可指定 `SERVER_IP`，并在 `.env.production` 核对 `NEXTAUTH_URL` 是否与浏览器实际访问的完整地址一致。如果使用反向代理，请填写含协议的对外地址。已有配置不会自动覆盖。
+
+本版在容器内使用 Node 22 和 PDF.js。构建时打包字体、字符映射和解码资源。请持久化数据库及 `/app/uploads`。阅读、解析和提取图片无需密钥。按需配置文本、视觉模型。
 
 ## 文件清单
 
@@ -12,7 +12,7 @@
 
 | 文件 | 作用 |
 |------|------|
-| `Dockerfile` | 多阶段构建：deps → builder → runner。最终镜像基于 `node:20-alpine` + `bun` + `tini` |
+| `Dockerfile` | 多阶段构建：deps → builder → runner。最终镜像基于 `node:22-alpine` + `tini` |
 | `docker-compose.yml` | 启动配置：端口 3000:3000，挂载 `./data` 和 `./uploads` |
 | `.dockerignore` | 排除 `node_modules` / `.next` / `db` / `uploads` 等 |
 | `.env.production.example` | env 模板，复制为 `.env.production` 后填写实际值 |
@@ -27,16 +27,16 @@
 
 ```bash
 # 1. SSH 登录服务器
-ssh root@47.253.133.131
+ssh root@medreader.example.com
 
 # 2. 克隆仓库到 /opt/medreader
 sudo mkdir -p /opt/medreader
 sudo chown $USER /opt/medreader
-git clone <your-repo-url> /opt/medreader
+git clone https://github.com/Cymene1205/Medreader.git /opt/medreader
 cd /opt/medreader
 
 # 3. 运行部署脚本
-bash deploy.sh
+SERVER_IP=medreader.example.com bash deploy.sh
 ```
 
 脚本会自动：
@@ -46,7 +46,7 @@ bash deploy.sh
 4. `docker compose up -d --build`（首次 2-5 分钟）
 5. 等待健康检查通过，打印访问地址
 
-完成后访问 `http://47.253.133.131:3000`。
+完成后访问 `http://medreader.example.com:3000`。
 
 ---
 
@@ -57,7 +57,7 @@ bash deploy.sh
 ### B.1 SSH 到服务器
 
 ```bash
-ssh root@47.253.133.131
+ssh root@medreader.example.com
 ```
 
 ### B.2 安装 Docker（如果没有）
@@ -73,7 +73,7 @@ docker compose version  # 验证 compose v2
 
 **方式 1：Git clone**
 ```bash
-git clone <your-repo-url> /opt/medreader
+git clone https://github.com/Cymene1205/Medreader.git /opt/medreader
 cd /opt/medreader
 ```
 
@@ -85,7 +85,7 @@ cd /home/z/my-project
 tar --exclude='node_modules' --exclude='.next' --exclude='db' \
     --exclude='uploads' --exclude='.git' \
     -czf medreader.tar.gz .
-scp medreader.tar.gz root@47.253.133.131:/opt/
+scp medreader.tar.gz root@medreader.example.com:/opt/
 ```
 
 在服务器：
@@ -105,10 +105,10 @@ SECRET=$(openssl rand -base64 32)
 sed -i "s|NEXTAUTH_SECRET=PLEASE_REPLACE_WITH_RANDOM_32_BYTES|NEXTAUTH_SECRET=$SECRET|" .env.production
 
 # 设置 NEXTAUTH_URL 为你的服务器 IP
-sed -i "s|NEXTAUTH_URL=http://.*|NEXTAUTH_URL=http://47.253.133.131:3000|" .env.production
+sed -i "s|NEXTAUTH_URL=http://.*|NEXTAUTH_URL=http://medreader.example.com:3000|" .env.production
 
 # （可选）填入正式 API Key
-# vi .env.production  # 编辑 DEEPSEEK_API_KEY / MINERU_API_TOKEN
+# vi .env.production  # 编辑 DEEPSEEK_API_KEY
 ```
 
 ### B.5 迁移现有数据（可选）
@@ -117,8 +117,8 @@ sed -i "s|NEXTAUTH_URL=http://.*|NEXTAUTH_URL=http://47.253.133.131:3000|" .env.
 
 ```bash
 # 在本地开发机：
-scp -r /home/z/my-project/db root@47.253.133.131:/opt/medreader/db
-scp -r /home/z/my-project/uploads root@47.253.133.131:/opt/medreader/uploads
+scp -r /home/z/my-project/db root@medreader.example.com:/opt/medreader/db
+scp -r /home/z/my-project/uploads root@medreader.example.com:/opt/medreader/uploads
 
 # 在服务器：
 cd /opt/medreader
@@ -146,7 +146,7 @@ docker compose ps
 
 ### B.7 验证访问
 
-打开浏览器访问 `http://47.253.133.131:3000`，应该能看到 MedReader 首页。
+打开浏览器访问 `http://medreader.example.com:3000`，应该能看到 MedReader 首页。
 
 ---
 
@@ -181,7 +181,7 @@ tar -czf medreader-backup-$(date +%Y%m%d).tar.gz data/ uploads/ .env.production
 
 ## 阿里云安全组配置
 
-如果浏览器访问 `http://47.253.133.131:3000` 不通，需要到阿里云控制台开放端口：
+如果浏览器访问 `http://medreader.example.com:3000` 不通，需要到阿里云控制台开放端口：
 
 1. 进入 ECS 实例 `75040d9db5f54d358dc8a0d388d918dd` 详情
 2. 左侧菜单 → **安全组** → 配置规则
@@ -219,7 +219,7 @@ Docker 构建时 Node + next build 会吃 ~1.5GB。如果 OOM：
 # 方案 1：在本地构建好镜像，导出后上传到服务器
 docker build -t medreader:latest .
 docker save medreader:latest | gzip > medreader.tar.gz
-scp medreader.tar.gz root@47.253.133.131:/opt/
+scp medreader.tar.gz root@medreader.example.com:/opt/
 # 服务器上：
 docker load < /opt/medreader.tar.gz
 docker compose up -d  # 不带 --build
@@ -232,8 +232,8 @@ sudo swapon /swapfile
 ```
 
 ### Q4：上传 PDF 后解析失败
-- 检查 `MINERU_API_TOKEN` 是否有效（在 `.env.production` 里设，或依赖源码硬编码默认值）
-- 检查容器是否能访问外网：`docker compose exec medreader wget -qO- https://api.deepseek.com | head`
+- 检查上传目录读写权限、磁盘余量以及 PDF 是否加密。
+- 扫描版 PDF 可查看原页，提取正文前请先补上 OCR 文字层。
 - 看 `docker compose logs` 里的具体错误
 
 ### Q5：想换域名 + HTTPS
@@ -254,7 +254,7 @@ sudo swapon /swapfile
 | 路径（容器内） | 路径（宿主机） | 内容 |
 |---------------|---------------|------|
 | `/app/data/custom.db` | `/opt/medreader/data/custom.db` | SQLite 数据库（用户、论文记录、聊天历史） |
-| `/app/uploads/` | `/opt/medreader/uploads/` | 用户上传的 PDF + MinerU 提取的图片 |
+| `/app/uploads/` | `/opt/medreader/uploads/` | 用户上传的 PDF + 本地提取的图片 |
 
 **删除容器不会丢数据**，因为这两个目录通过 volume 挂载在宿主机上。只有 `rm -rf data/ uploads/` 才会丢。
 
@@ -265,7 +265,7 @@ sudo swapon /swapfile
 | 项目 | 内存 | CPU |
 |------|------|-----|
 | Next.js standalone server | ~150-250 MB | 空闲 1-2%，请求时瞬时 10-30% |
-| 上传 PDF 解析（MinerU 远程调用） | ~50 MB | 等待时近 0，处理图片时 10% |
+| 上传 PDF 解析 | 取决于 PDF 大小、版面和图像 | 本地按页渲染 |
 | LLM 调用（DeepSeek 远程） | ~30 MB | 主要是网络等待 |
 | Docker daemon | ~50 MB | 1-2% |
 | **总计** | **~300-400 MB** | **平均 5%** |

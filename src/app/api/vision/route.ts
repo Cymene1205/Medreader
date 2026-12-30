@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
 
     const question = typeof prompt === "string" && prompt.trim() ? prompt : "请按照四段式结构解读这张科研图表。";
     const evidence = await readerEvidence(userId, typeof paperId === "string" ? paperId : null,
-      [question, typeof selection === "string" ? selection.slice(0, 1800) : ""].filter(Boolean).join("\n"));
+      [question, typeof selection === "string" ? selection.slice(0, 8000) : ""].filter(Boolean).join("\n"));
     const result = await callVisionLLM(
       vcfg,
       question,

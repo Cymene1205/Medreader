@@ -17,6 +17,29 @@
 (function () {
   "use strict";
 
+  // PDF.js uses these before it can report an error to the viewer.
+  if (typeof Promise.withResolvers !== "function") {
+    Object.defineProperty(Promise, "withResolvers", {
+      configurable: true,
+      writable: true,
+      value: function withResolvers() {
+        var resolve, reject;
+        var promise = new this(function (res, rej) { resolve = res; reject = rej; });
+        return { promise: promise, resolve: resolve, reject: reject };
+      }
+    });
+  }
+  if (typeof Promise.try !== "function") {
+    Object.defineProperty(Promise, "try", {
+      configurable: true,
+      writable: true,
+      value: function tryCall(fn) {
+        var args = Array.prototype.slice.call(arguments, 1);
+        return new this(function (resolve) { resolve(Reflect.apply(fn, undefined, args)); });
+      }
+    });
+  }
+
   // ── Math.sumPrecise ────────────────────────────────────────────────
   // Spec: https://github.com/tc39/proposal-math-sum
   // Returns the sum of an iterable of Numbers with reduced FP error

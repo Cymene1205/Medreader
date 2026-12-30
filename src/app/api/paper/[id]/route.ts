@@ -12,8 +12,8 @@ export const runtime = "nodejs";
  *   {
  *     id, title, parseStatus,
  *     parsedText,    // plain text fallback
- *     markdown,      // MinerU full.md (knowledge base)
- *     blocks,        // MinerU content_list.json parsed array
+ *     markdown,      // structured text for the knowledge base
+ *     blocks,        // layout blocks in reading order
  *     imagesDir,     // absolute path to extracted images (server-side only)
  *     pageCount, createdAt
  *   }
@@ -38,7 +38,6 @@ export async function GET(
         title: true,
         parseStatus: true,
         parseMessage: true,
-        mineruTaskId: true,
         filePath: true,
         parsedText: true,
         markdown: true,
@@ -58,7 +57,7 @@ export async function GET(
     }
 
     if (paper.parseStatus === "pending") {
-      ensurePaperParsing(paper.id, paper.filePath, paper.mineruTaskId || undefined).catch(console.error);
+      ensurePaperParsing(paper.id, paper.filePath).catch(console.error);
     }
     const isDone = paper.parseStatus === "done";
     let blocks: unknown = null;
@@ -84,7 +83,9 @@ export async function GET(
         id: paper.id,
         title: paper.title,
         parseStatus: paper.parseStatus,
-        parseMessage: paper.parseMessage,
+        parseMessage: paper.parseStatus === "pending"
+          ? "正在本地解析 PDF"
+          : isDone && !paper.parseMessage?.startsWith("本地") ? null : paper.parseMessage,
         parsedText: isDone ? paper.parsedText : null,
         markdown: isDone ? paper.markdown : null,
         blocks,

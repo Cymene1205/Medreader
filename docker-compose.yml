@@ -43,7 +43,7 @@ services:
 
     # Volumes: data that must survive container rebuilds.
     #   /app/data      ← SQLite database (custom.db)
-    #   /app/uploads   ← user-uploaded PDFs + MinerU-extracted images
+    #   /app/uploads   ← user-uploaded PDFs + locally extracted images
     volumes:
       - ./data:/app/data
       - ./uploads:/app/uploads
@@ -67,7 +67,7 @@ services:
       start_period: 60s
 
     # Cap resources so a runaway upload can't OOM the 2 GiB host.
-    # 1.5 GiB is plenty for production Next.js + a single MinerU task.
+    # Allow memory for local PDF page rendering alongside Next.js.
     deploy:
       resources:
         limits:

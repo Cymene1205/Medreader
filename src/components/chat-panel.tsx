@@ -47,7 +47,8 @@ type Props = {
   onClearAttachedImage: () => void;
   /** selected text from PDF, used as additional chat context */
   selectedText: string;
-  /** full paper markdown (MinerU) — preferred source of truth for chat context */
+  onClearQuote?:()=>void;
+  /** full paper markdown — preferred source of truth for chat context */
   paperMarkdown?: string;
   /** full paper text (fallback when markdown unavailable) */
   paperText?: string;
@@ -66,7 +67,7 @@ const genId = () =>
 export default function ChatPanel({
   attachedImage,
   onClearAttachedImage,
-  selectedText,
+  selectedText, onClearQuote,
   paperMarkdown,
   paperText,
   paperId,
@@ -341,8 +342,8 @@ export default function ChatPanel({
       <div className="px-3 py-2.5 border-b flex items-center gap-2">
         <Sparkles className="h-4 w-4 text-primary" />
         <span className="text-sm font-semibold">Agent 提问</span>
-        <Badge variant="secondary" className="ml-auto text-[10px] h-4 px-1.5">
-          {hasImage ? "图片+文字" : "DeepSeek"}
+        <Badge variant="secondary" className="mr-16 ml-auto max-w-[45%] truncate text-[10px] h-4 px-1.5">
+          {hasImage ? "图片+文字" : llmHeaders["X-LLM-Model"] || llmHeaders["X-LLM-Provider"] || "DeepSeek"}
         </Badge>
       </div>
 
@@ -353,7 +354,7 @@ export default function ChatPanel({
             <span className="mb-1 grid size-11 place-items-center rounded-2xl bg-[var(--hub-highlight)] text-[var(--hub-accent)]"><Bot className="size-5" aria-hidden="true" /></span>
             <p className="text-xs">{paperId ? "提问当前文献，回答可引用知识库" : "可以直接提问，也可以围绕文献提问"}</p>
             <p className="text-[10px]">
-              在 PDF 中框选图表，即可附图提问
+              可在 PDF 中框选图片，或从图表预览附图提问
             </p>
             {selectedText && (
               <div className="mt-2 text-[10px] text-primary/80 px-2 py-1 rounded bg-primary/5 border border-primary/20 max-w-full">
@@ -575,6 +576,10 @@ export default function ChatPanel({
         </div>
       )}
 
+      {selectedText && <div className="mx-2 flex shrink-0 items-center gap-2 rounded-lg border-l-2 border-teal-600 bg-teal-600/5 px-2 py-1.5 text-xs">
+        <span className="line-clamp-2 min-w-0 flex-1 break-words" title={selectedText}>{selectedText}</span>
+        <Button variant="ghost" size="icon" className="size-6" aria-label="移除引用" onClick={onClearQuote}><X/></Button>
+      </div>}
       {/* input */}
       <div className="p-2.5 border-t flex gap-2 items-end">
         <Textarea
@@ -583,7 +588,7 @@ export default function ChatPanel({
           onKeyDown={onKeyDown}
           placeholder={
             hasImage
-              ? "针对框选的图片提问…（将按四段式解读：读图方法→关键数据→结合原文→一句话总结。Enter 发送）"
+              ? "针对这张图片提问…（将按四段式解读：读图方法→关键数据→结合原文→一句话总结。Enter 发送）"
               : "向 Agent 提问…（Enter 发送，Shift+Enter 换行）"
           }
           className="min-h-[44px] max-h-[140px] resize-none text-[13px] scrollbar-thin"

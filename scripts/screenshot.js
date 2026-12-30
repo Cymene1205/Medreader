@@ -16,8 +16,8 @@ const { chromium } = require('playwright');
   const fileInput = await page.locator('input[type=file]');
   await fileInput.setInputFiles('/home/z/my-project/download/sample-paper.pdf');
 
-  // Wait for MinerU parsing + analysis to complete (up to 2 min)
-  console.log('Waiting for MinerU + analyze...');
+  // Wait for local parsing parsing + analysis to complete (up to 2 min)
+  console.log('Waiting for local parsing + analyze...');
   for (let i = 0; i < 40; i++) {
     await page.waitForTimeout(3000);
     // Check if outline has appeared in the left panel

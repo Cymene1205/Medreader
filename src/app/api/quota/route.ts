@@ -8,7 +8,6 @@ export const dynamic = "force-dynamic";
 
 // Friendly Chinese labels for each metered action — used by the UI.
 const ACTION_LABELS: Record<QuotaAction, string> = {
-  mineru_parse: "PDF 解析",
   chat: "提问",
   translate: "翻译",
   vision: "图片提问",
@@ -23,7 +22,6 @@ const ACTION_LABELS: Record<QuotaAction, string> = {
  *   {
  *     isAdmin: boolean,
  *     actions: {
- *       mineru_parse: { label, count, limit, remaining },
  *       chat:         { label, count, limit, remaining },
  *       translate:    { label, count, limit, remaining },
  *       vision:       { label, count, limit, remaining }
@@ -53,7 +51,7 @@ export async function GET(req: NextRequest) {
     { label: string; count: number; limit: number; remaining: number }
   >;
 
-  // Fetch all four quotas in parallel — peekQuota is read-only.
+  // Fetch quotas in parallel — peekQuota is read-only.
   const keys = Object.keys(QUOTA_LIMITS) as QuotaAction[];
   const results = await Promise.all(
     keys.map((k) => peekQuota(k, userId, req, userRole))

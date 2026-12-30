@@ -30,7 +30,6 @@ try {
       MEDREADER_READING_DIR: slash(directory),
       NEXTAUTH_URL: "http://localhost:3000",
       NEXTAUTH_SECRET: randomBytes(32).toString("hex"),
-      PDF_PARSE_MODE: "local",
     };
     writeFileSync(envPath, Object.entries(values).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join("\n") + "\n", { mode: 0o600, flag: "wx" });
   }

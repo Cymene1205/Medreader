@@ -5,6 +5,12 @@ import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { useSession, signOut } from "next-auth/react";
 import hub from "./(hub)/hub.module.css";
 import styles from "./workspace.module.css";
+import { readPdfText } from "@/lib/pdf-client";
+import { withRequestTimeout } from "@/lib/request-timeout";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { Paragraph } from "@/lib/reader-layout";
+import { useReadingIndex } from "@/hooks/use-reading-index";
+import BilingualPanel from "@/components/bilingual-panel";
 import PdfViewer from "@/components/pdf-viewer";
 import { PdfAnnotationsPanel } from "@/components/pdf-annotation-controls";
 import { usePaperAnnotations } from "@/hooks/use-paper-annotations";
@@ -18,11 +24,10 @@ import OutlinePanel, {
   type OutlineSection,
 } from "@/components/outline-panel";
 import type { Figure, Citation } from "@/components/figure-chain";
-import TranslationPanel from "@/components/translation-panel";
 import ChatPanel from "@/components/chat-panel";
 import MindmapView from "@/components/mindmap-view";
 import PaperImport from "@/components/paper-import";
-import BlockReader, { type MinerUBlock, type BlockReaderHandle } from "@/components/block-reader";
+import type { PaperBlock } from "@/lib/paper-structure";
 import LLMSettingsDialog, {
   refreshLLMHeaders,
   refreshVisionHeaders,
@@ -37,7 +42,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { MAX_UPLOAD_BYTES } from "@/lib/pdf-upload";
+import { hasPdfHeader, INVALID_PDF_MESSAGE, MAX_UPLOAD_BYTES } from "@/lib/pdf-upload";
 import {
   Loader2,
   BookOpen,
@@ -50,7 +55,6 @@ import {
   Shield,
   FileText,
   Network,
-  LayoutGrid,
   Settings2,
   AlertTriangle,
   X,
@@ -60,6 +64,7 @@ import {
   Share2,
   Check,
   Gauge,
+  Bot, Maximize2, Minimize2, Minus, PanelLeft,
 } from "lucide-react";
 import Link from "next/link";
 import { exportAnalysisMarkdown, exportMindmapHtml } from "@/lib/export-utils";
@@ -73,10 +78,7 @@ type HighlightToken = {
 type UploadStage = "idle" | "uploading" | "parsing" | "analyzing" | "done";
 
 // ── Quota display types ────────────────────────────────────────────────
-// Mirror of the response from GET /api/quota. Used to render the "X/20"
-// badge in the workspace header so users can see how much daily quota they
-// have left without having to hit a 429 first.
-type QuotaActionKey = "mineru_parse" | "chat" | "translate" | "vision";
+type QuotaActionKey = "chat" | "translate" | "vision";
 type QuotaActionInfo = {
   label: string;
   count: number;
@@ -92,18 +94,46 @@ export default function Home() {
   const { data: session, status } = useSession();
 
   const importTrigger = useRef<HTMLButtonElement>(null);
-  const [fileData, setFileData] = useState<ArrayBuffer | null>(null);
+  const [pdfError, setPdfError] = useState("");
+  // Reset reader state only when the bytes change, not when an upload gets its ID.
+  const [pdfFile, setPdfFile] = useState<{ data: ArrayBuffer; revision: number } | null>(null);
   const [fileName, setFileName] = useState<string>("");
   const [paperText, setPaperText] = useState<string>("");
   const [paperMarkdown, setPaperMarkdown] = useState<string | null>(null);
-  const [paperBlocks, setPaperBlocks] = useState<MinerUBlock[] | null>(null);
-  const [paperImagesDir, setPaperImagesDir] = useState<string | null>(null);
+  const [paperBlocks, setPaperBlocks] = useState<PaperBlock[] | null>(null);
   const [paperId, setPaperId] = useState<string | null>(null);
   const userId = (session?.user as { id?: string } | undefined)?.id;
   const annotations = usePaperAnnotations(paperId, userId);
   const readingProgress = useReadingProgress(paperId, userId);
   const [annotationTarget, setAnnotationTarget] = useState<{ id: string; nonce: number } | null>(null);
-  const [rightTab, setRightTab] = useState("translation");
+  const [activeView, setActiveView] = useState<"pdf" | "mindmap">("pdf");
+  const [rightTab, setRightTab] = useState("bilingual");
+  const [doc,setDoc]=useState<PDFDocumentProxy|null>(null);
+  const index=useReadingIndex(doc,paperBlocks);
+  const [readingPage,setReadingPage]=useState(1);
+  const [target,setTarget]=useState<{row:Paragraph;page:number;scroll:boolean}|null>(null);
+  const [agent,setAgent]=useState<"closed"|"float"|"full">("closed");
+  const [agentQuote,setAgentQuote]=useState("");
+  const [modelVersion,setModelVersion]=useState(0);
+  const [compact,setCompact]=useState(false);
+  const [showOutline,setShowOutline]=useState(true);
+  useEffect(()=>{
+    const query=window.matchMedia("(max-width: 900px)");
+    const update=()=>setCompact(query.matches);
+    update();query.addEventListener("change",update);
+    return ()=>query.removeEventListener("change",update);
+  },[]);
+  const askAgent=useCallback((quote:string)=>{
+    setAgentQuote(quote);
+    setAgent("float");
+  },[]);
+  const pickParagraph=useCallback((row:Paragraph,page:number,scroll=true)=>{
+    setRightTab("bilingual");
+    setActiveView("pdf");
+    setReadingPage(page);
+    setTarget({row,page,scroll});
+    setAgent("closed");
+  },[]);
   const [openingSavedPaper, setOpeningSavedPaper] = useState(false);
 
   const [outline, setOutline] = useState<Outline | null>(null);
@@ -111,10 +141,8 @@ export default function Home() {
   const [parseNotice, setParseNotice] = useState<string | null>(null);
   const [outlineError, setOutlineError] = useState<string | null>(null);
   const [uploadStage, setUploadStage] = useState<UploadStage>("idle");
-  const [mineruStatus, setMineruStatus] = useState<string>("");
+  const [parseStatusText, setParseStatusText] = useState<string>("");
 
-  const [selectedText, setSelectedText] = useState<string>("");
-  const [selectionNonce, setSelectionNonce] = useState(0);
 
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [highlightToken, setHighlightToken] = useState<HighlightToken | null>(null);
@@ -122,7 +150,6 @@ export default function Home() {
   // "跳到原图 p.N" on a figure card. Nonce makes the same page re-jumpable.
   const [jumpToPage, setJumpToPage] = useState<{ pageIndex: number; nonce: number } | null>(null);
   const [activeChildId, setActiveChildId] = useState<string | undefined>();
-  const [activeView, setActiveView] = useState<"blocks" | "pdf" | "mindmap">("pdf");
 
   // New 4-layer pipeline state: figures + citations + spine polling
   const [figures, setFigures] = useState<Figure[]>([]);
@@ -133,7 +160,7 @@ export default function Home() {
    * OutlinePanel's 论证主线 card.
    *
    * Lifecycle:
-   *   idle      → (paper uploaded, MinerU figure extraction done)
+   *   idle      → (paper uploaded, PDF figure extraction done)
    *   extracting→ (Call A POST fired, waiting for first figures poll)
    *   call-a    → (figures exist but at least one has no `question` yet)
    *   spine     → (all figures have questions, argumentSpine still null)
@@ -143,20 +170,6 @@ export default function Home() {
   const [figuresStatus, setFiguresStatus] = useState<
     "idle" | "extracting" | "call-a" | "spine" | "done" | "error"
   >("idle");
-  // Tracks whether the user has manually clicked a center-tab since the
-  // current upload. We use this to decide whether to auto-switch from the
-  // PDF tab (the default initial view, shown while MinerU is parsing) to
-  // the 智能解析 tab once the parsed markdown/blocks are ready. If the user
-  // has already chosen a tab themselves, we leave them alone.
-  //
-  // Implemented as a ref rather than state because the long-running
-  // `onFile` callback (which has empty deps `[]`) needs to read the CURRENT
-  // value at the moment MinerU finishes — a state value captured in the
-  // closure would be stuck at `false` from the first render.
-  const userTouchedTabRef = useRef(false);
-  const markTabTouched = useCallback(() => {
-    userTouchedTabRef.current = true;
-  }, []);
   const [llmSettingsOpen, setLlmSettingsOpen] = useState(false);
   const [llmConfigured, setLlmConfigured] = useState(false);
   // Tracks whether the user has dismissed the "default DeepSeek" warning banner.
@@ -168,9 +181,6 @@ export default function Home() {
   // collapsed, the 原文段落导航 panel above automatically expands to fill
   // the freed vertical space.
   const [outlineCollapsed, setOutlineCollapsed] = useState(false);
-  // headingCollapsed was removed along with the HeadingNavigator panel —
-  // paragraph navigation is now inside the 智能解析 toolbar.
-  const blockReaderRef = useRef<BlockReaderHandle>(null);
 
   // ── Share button state ─────────────────────────────────────────────────
   // When the user clicks "分享", we generate a URL with ?paperId=xxx and
@@ -186,10 +196,6 @@ export default function Home() {
   const [shareCopied, setShareCopied] = useState(false);
 
   // ── Quota display state ──────────────────────────────────────────────
-  // Fetched from /api/quota on mount, after login state changes, and after
-  // each successful upload (the most quota-consuming action). null while
-  // loading or if the request failed — in that case the badge is simply
-  // hidden rather than showing a misleading 0/0.
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
   const refreshQuota = useCallback(() => {
     fetch("/api/quota", { cache: "no-store" })
@@ -265,40 +271,31 @@ export default function Home() {
   }, [paperId]);
 
 
-  // On mount, check if the user previously dismissed the banner.
-  useEffect(() => {
-    try {
-      setLlmBannerDismissed(localStorage.getItem("medreader.llm.bannerDismissed") === "1");
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  // Re-check LLM config status whenever the dialog closes
-  useEffect(() => {
-    setLlmConfigured(hasUserLLMConfig());
-  }, [llmSettingsOpen]);
-
-  // ── Quota badge refresh ──────────────────────────────────────────────
-  // Refetch quota on mount and whenever the session status flips (login /
-  // logout). The /api/quota endpoint resolves the user from the session
-  // cookie server-side, so we don't need to pass any token. We also re-fetch
-  // after each successful upload via the explicit refreshQuota() call in
-  // the onFile handler — see the upload success path below.
-  useEffect(() => {
-    refreshQuota();
-  }, [status, refreshQuota]);
-
-  // Build a headers snapshot for outgoing fetches; refresh when dialog closes.
-  // We expose this via a ref-like state so child ChatPanel/TranslationPanel can
+  // Snapshot model preferences after hydration and on save.
+  // We expose this via a ref-like state so child ChatPanel can
   // pick it up. For simplicity we put headers into window-level var (the chat
   // panel reads LLM headers from the latest snapshot via a custom hook).
   const [llmHeaders, setLlmHeaders] = useState<Record<string, string>>({});
   const [visionHeaders, setVisionHeaders] = useState<Record<string, string>>({});
+
+
+  // Browser-specific preferences are read after hydration.
   useEffect(() => {
-    setLlmHeaders(refreshLLMHeaders());
-    setVisionHeaders(refreshVisionHeaders());
-  }, [llmSettingsOpen]);
+    const tick=requestAnimationFrame(()=>{
+      try {
+        setLlmBannerDismissed(localStorage.getItem("medreader.llm.bannerDismissed") === "1");
+      } catch { /* storage disabled */ }
+      setLlmConfigured(hasUserLLMConfig());
+      setLlmHeaders(refreshLLMHeaders());
+      setVisionHeaders(refreshVisionHeaders());
+    });
+    return ()=>cancelAnimationFrame(tick);
+  }, []);
+
+  // ── Quota badge refresh ──────────────────────────────────────────────
+  useEffect(() => {
+    refreshQuota();
+  }, [status, refreshQuota]);
 
   // Listen for "analysis updated" events — triggered by OutlinePanel's retry
   // button after a successful partial retry. We refresh the outline from the
@@ -324,7 +321,7 @@ export default function Home() {
 
   async function analyzeSavedPaper() {
     if (!paperId || !paperText) return;
-    if (!hasUserLLMConfig()) { setLlmSettingsOpen(true); return; }
+
     setOutlineError(null);
     setOutlineLoading(true);
     setUploadStage("analyzing");
@@ -371,11 +368,8 @@ export default function Home() {
   //
   // This runs once on mount. If the user later uploads their own PDF, the
   // normal onFile() flow takes over and overwrites the shared state.
-  const sharedLoadRanRef = useRef(false);
+  const savedRequest = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (sharedLoadRanRef.current) return;
-    sharedLoadRanRef.current = true;
-
     // Only run in the browser — server-side this is a no-op.
     if (typeof window === "undefined") return;
 
@@ -391,85 +385,86 @@ export default function Home() {
       return;
     }
 
-    setOpeningSavedPaper(true);
-    setOutlineCollapsed(false);
+    const controller = new AbortController();
+    savedRequest.current = controller;
+    const { signal } = controller;
+    const endpoint = `/api/paper/${encodeURIComponent(sharedId)}`;
+    queueMicrotask(()=>{ if(!signal.aborted) setOpeningSavedPaper(true); });
     console.log(`[shared] loading paper ${sharedId} from server`);
 
     (async () => {
       const t0 = performance.now();
       try {
-        // 1. Fetch paper metadata + parsed content
-        console.log(`[shared] GET /api/paper/${sharedId}`);
-        const paperRes = await fetch(`/api/paper/${sharedId}`);
-        if (!paperRes.ok) {
-          throw new Error(`Paper fetch failed: HTTP ${paperRes.status}`);
+        let paperData = await withRequestTimeout(signal, 30_000, async requestSignal => {
+          const response = await fetch(endpoint, { signal: requestSignal });
+          if (!response.ok) throw new Error(response.status === 401 ? "请重新登录" : "未找到该文献");
+          return response.json();
+        });
+        if (signal.aborted) return;
+        setPaperId(sharedId);
+        setFileName(paperData.title || "shared-paper.pdf");
+
+        // Start the original before waiting for OCR, block extraction or analysis.
+        try {
+          const pdfBuf = await withRequestTimeout(signal, 60_000, async requestSignal => {
+            const response = await fetch(endpoint + "/pdf", { signal: requestSignal });
+            if (response.status === 404) throw new Error("找不到原始 PDF，请检查本机文献副本或重新导入");
+            if (response.status === 401) throw new Error("登录已过期，请重新登录");
+            if (!response.ok) throw new Error(`原文下载失败 (HTTP ${response.status})`);
+            const data = await response.arrayBuffer();
+            if (!hasPdfHeader(new Uint8Array(data))) throw new Error(INVALID_PDF_MESSAGE);
+            return data;
+          });
+          if (signal.aborted) return;
+          setPdfFile({ data: pdfBuf, revision: 1 });
+          if (annotationId) {
+            setAnnotationTarget({ id: annotationId, nonce: Date.now() });
+            setRightTab("annotations");
+          }
+          if (Number.isSafeInteger(sourcePage) && sourcePage > 0) {
+            setJumpToPage({ pageIndex: sourcePage, nonce: Date.now() });
+          }
+        } catch (error) {
+          if (signal.aborted) return;
+          setPdfError(error instanceof Error ? error.message : "原文下载失败");
         }
-        let paperData = await paperRes.json();
         const parseDeadline = Date.now() + 20 * 60 * 1000;
         while (paperData.parseStatus === "pending" && Date.now() < parseDeadline) {
           setOpeningSavedPaper(false);
           setUploadStage("parsing");
-          setMineruStatus(paperData.parseMessage || "正在恢复解析任务…");
+          setParseStatusText(paperData.parseMessage || "正在恢复解析任务…");
           await new Promise(resolve => setTimeout(resolve, 2000));
-          const statusRes = await fetch(`/api/paper/${sharedId}`);
+          if (signal.aborted) return;
+          const statusRes = await fetch(endpoint, { signal });
           if (statusRes.ok) paperData = await statusRes.json();
+          if (signal.aborted) return;
         }
-        if (paperData.parseStatus !== "done") throw new Error(paperData.parseMessage || "解析尚未完成，请稍后重新打开");
+        if (paperData.parseStatus !== "done") {
+          setOutlineError(paperData.parseMessage || "正文提取未完成，可继续查看 PDF 原文");
+          setUploadStage("idle");
+          setParseStatusText("");
+          return;
+        }
         setOpeningSavedPaper(true);
         setUploadStage("idle");
         console.log(`[shared] paper metadata loaded: title="${paperData.title}", hasMarkdown=${!!paperData.markdown}, hasBlocks=${!!paperData.blocks}`);
 
-        // 2. Fetch PDF binary (for PdfViewer)
-        let pdfBuf: ArrayBuffer | null = null;
-        try {
-          console.log(`[shared] GET /api/paper/${sharedId}/pdf`);
-          const pdfRes = await fetch(`/api/paper/${sharedId}/pdf`);
-          if (pdfRes.ok) {
-            pdfBuf = await pdfRes.arrayBuffer();
-            console.log(`[shared] PDF binary loaded: ${pdfBuf.byteLength} bytes`);
-          } else {
-            console.warn(`[shared] PDF binary fetch returned HTTP ${pdfRes.status}`);
-          }
-        } catch (e) {
-          console.warn("[shared] PDF binary fetch failed:", e);
-        }
-
-        // 3. Apply state — similar to onFile's post-upload state
         setParseNotice(paperData.parseMessage?.includes("本地") ? paperData.parseMessage : null);
-        setPaperId(sharedId);
-        if (annotationId && pdfBuf) {
-          setAnnotationTarget({ id: annotationId, nonce: Date.now() });
-          setRightTab("annotations");
-        }
-        setFileName(paperData.title || "shared-paper.pdf");
         setPaperText(paperData.parsedText || "");
         setPaperMarkdown(paperData.markdown || null);
         setPaperBlocks(paperData.blocks || null);
-        setPaperImagesDir(paperData.imagesDir || null);
         // Citations are returned by /api/paper/[id] as `citations` (already
         // parsed from citationsJson). Set them here so the figure chain can
         // use them for panel-chip click jumps.
         if (Array.isArray(paperData.citations)) {
           setCitations(paperData.citations as Citation[]);
         }
-        if (pdfBuf) {
-          setFileData(pdfBuf);
-          if (Number.isSafeInteger(sourcePage) && sourcePage > 0) {
-            setJumpToPage({ pageIndex: sourcePage, nonce: Date.now() });
-          }
-        }
-        // Default to PDF view if we have the binary; otherwise blocks view
-        if (pdfBuf) {
-          setActiveView("pdf");
-        } else if (paperData.blocks || paperData.markdown) {
-          setActiveView("blocks");
-        }
-
-        // 4. Fetch the analysis outline
+        // Fetch the analysis outline
         try {
-          const analyzeRes = await fetch(`/api/analyze?paperId=${sharedId}`);
+          const analyzeRes = await fetch(`/api/analyze?paperId=${encodeURIComponent(sharedId)}`, { signal });
           if (analyzeRes.ok) {
             const analyzeData = await analyzeRes.json();
+            if (signal.aborted) return;
             if (analyzeData.outline) {
               setOutline(analyzeData.outline as Outline);
             }
@@ -478,11 +473,12 @@ export default function Home() {
           console.warn("[shared] analyze fetch failed:", e);
         }
 
-        // 5. Fetch figures (Call A result) — if figures exist, mark status as done
+        // Fetch figures (Call A result) — if figures exist, mark status as done
         try {
-          const figRes = await fetch(`/api/figures?paperId=${sharedId}`);
+          const figRes = await fetch(`/api/figures?paperId=${encodeURIComponent(sharedId)}`, { signal });
           if (figRes.ok) {
             const figData = await figRes.json();
+            if (signal.aborted) return;
             if (Array.isArray(figData.figures)) {
               setFigures(figData.figures);
               if (figData.figures.length > 0) {
@@ -496,19 +492,21 @@ export default function Home() {
           console.warn("[shared] figures fetch failed:", e);
         }
 
+        if (signal.aborted) return;
         setUploadStage("done");
-        setMineruStatus("");
+        setParseStatusText("");
         console.log(`[shared] done in ${Math.round(performance.now() - t0)}ms — paper "${paperData.title}" is now visible to the recipient`);
       } catch (e) {
+        if (signal.aborted) return;
         console.error("[shared] load failed:", e);
         setOutlineError(e instanceof Error ? `打开论文失败：${e.message}` : "打开论文失败");
         setUploadStage("idle");
-        setMineruStatus("");
+        setParseStatusText("");
       } finally {
-        setOpeningSavedPaper(false);
+        if (!signal.aborted) setOpeningSavedPaper(false);
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => controller.abort();
   }, []);
 
   const dismissLlmBanner = useCallback(() => {
@@ -534,46 +532,50 @@ export default function Home() {
         return;
       }
       const buf = await file.arrayBuffer();
-      const bufForText = buf.slice(0);
-      setFileData(buf);
+      if (!hasPdfHeader(new Uint8Array(buf))) {
+        alert(INVALID_PDF_MESSAGE);
+        return;
+      }
+      savedRequest.current?.abort();
+      setOpeningSavedPaper(false);
+      setPdfError("");
+      setPdfFile(previous => ({ data: buf, revision: (previous?.revision ?? 0) + 1 }));
       setFileName(file.name);
       setPaperId(null);
       setPaperText("");
       setAnnotationTarget(null);
       setOutline(null);
       setOutlineError(null);
-      setSelectedText("");
+      setAgent("closed");
+      setAgentQuote("");
+      setRightTab("bilingual");
+      setReadingPage(1);
+      setTarget(null);
+      setJumpToPage(null);
+      setParseNotice(null);
+      setHighlightToken(null);
       setAttachedImage(null);
       setActiveChildId(undefined);
       setPaperMarkdown(null);
       setPaperBlocks(null);
-      setPaperImagesDir(null);
       // Reset Stage 2 state for the new upload
       setFigures([]);
       setCitations([]);
       setFiguresStatus("idle");
       setFiguresLoading(false);
       // Left panel: 全文框架 starts (and stays) expanded so the user can
-      // see the "MinerU 正在加载" / "Agent 正在分析" progress indicator.
+      // see the "正在解析 PDF" / "Agent 正在分析" progress indicator.
       // It no longer auto-collapses after Stage 1 results arrive — user
       // can manually collapse via the ChevronRight in the panel header.
       setOutlineCollapsed(false);
-      // Default the center view to PDF while the MinerU parse runs (it takes
-      // 30-90s). The user sees their PDF immediately instead of a blank
-      // "parsing…" placeholder. When the parsed markdown/blocks arrive we
-      // auto-switch to 智能解析 — unless the user has already picked a tab
-      // themselves (in which case we respect their choice).
       setActiveView("pdf");
-      userTouchedTabRef.current = false;
       setUploadStage("uploading");
-      setMineruStatus("上传中…");
+      setParseStatusText("上传中…");
 
-      // Upload to server — quota is checked server-side.
       let serverPaperId: string | null = null;
       let serverParsedText: string | null = null;
       let serverMarkdown: string | null = null;
-      let serverBlocks: MinerUBlock[] | null = null;
-      let serverImagesDir: string | null = null;
+      let serverBlocks: PaperBlock[] | null = null;
       try {
         const fd = new FormData();
         fd.append("file", file);
@@ -581,16 +583,12 @@ export default function Home() {
         if (upRes.status === 401) {
           const j = await upRes.json().catch(() => ({}));
           // Session expired mid-session — bounce to login.
-          window.location.href = `/login?callbackUrl=${encodeURIComponent("/app")}`;
+          window.location.replace(`/login?callbackUrl=${encodeURIComponent("/app")}`);
           throw new Error(j.error || "请先登录");
         }
         if (upRes.status === 413) {
           const j = await upRes.json().catch(() => ({}));
           throw new Error(j.error || "文件过大（上限 50 MB），请拆分或压缩后上传");
-        }
-        if (upRes.status === 429) {
-          const j = await upRes.json().catch(() => ({}));
-          throw new Error(j.error || "今日解析额度已用尽");
         }
         if (!upRes.ok) {
           const j = await upRes.json().catch(() => ({}));
@@ -598,18 +596,15 @@ export default function Home() {
         }
         const upData = await upRes.json();
         if (upData.reused) {
-          window.location.assign(`/app?paperId=${encodeURIComponent(upData.paperId)}`);
+          // The reader loads saved papers on mount, including existing annotations.
+          window.location.assign(paperLink(upData.paperId));
           return;
         }
         serverPaperId = upData.paperId;
         setPaperId(upData.paperId);
         window.history.replaceState(null, "", `/app?paperId=${encodeURIComponent(upData.paperId)}`);
         setUploadStage("parsing");
-        setMineruStatus(upData.parseMode === "local" ? "正在本地提取文字和图表页面…" : "MinerU 云端解析中…");
-        // Server just incremented the mineru_parse counter — refresh the
-        // header badge so the user sees their remaining quota drop in
-        // real time. Fire-and-forget; failures are non-fatal.
-        refreshQuota();
+        setParseStatusText("正在本地提取段落和图表…");
 
         // Poll for parse status
         let pollTimeoutReached = true;
@@ -623,7 +618,7 @@ export default function Home() {
             // 网络抖包或服务重启——记下来，但不中断轮询
             pollLastError = `网络错误：${netErr instanceof Error ? netErr.message : String(netErr)}`;
             if (i % 5 === 0) {
-              setMineruStatus(`解析中…（已等 ${(i + 1) * 2}s· 重连中）`);
+              setParseStatusText(`解析中…（已等 ${(i + 1) * 2}s· 重连中）`);
             }
             continue;
           }
@@ -631,7 +626,7 @@ export default function Home() {
             // 5xx / 4xx——同样记下来不中断，后台解析可能仍在走
             pollLastError = `HTTP ${sRes.status}`;
             if (i % 5 === 0) {
-              setMineruStatus(`解析中…（已等 ${(i + 1) * 2}s· 状态查询 ${sRes.status}）`);
+              setParseStatusText(`解析中…（已等 ${(i + 1) * 2}s· 状态查询 ${sRes.status}）`);
             }
             continue;
           }
@@ -641,23 +636,23 @@ export default function Home() {
             serverParsedText = sData.parsedText;
             serverMarkdown = sData.markdown;
             serverBlocks = sData.blocks;
-            serverImagesDir = sData.imagesDir;
+            if(Array.isArray(sData.citations)) setCitations(sData.citations);
             pollTimeoutReached = false;
             break;
           }
           if (sData.parseStatus === "error") {
             pollTimeoutReached = false;
-            throw new Error("MinerU 解析失败且 pdfjs 兜底也失败，请重试或换一份 PDF");
+            throw new Error(sData.parseMessage || "未提取到正文，仍可阅读 PDF 原文");
           }
           pollLastError = null;
           if (i % 5 === 0) {
-            setMineruStatus(`${sData.parseMessage || "MinerU 解析中"}…（已等 ${(i + 1) * 2}s）`);
+            setParseStatusText(`${sData.parseMessage || "正在解析 PDF"}…（已等 ${(i + 1) * 2}s）`);
           }
         }
         if (pollTimeoutReached) {
-          // Backend cloud parsing and local fallback have not finished within 20 minutes.
+          // Local parsing and indexing have not finished within 20 minutes.
           throw new Error(
-            `MinerU 解析超时（20 分钟未返回结果）。${
+            `PDF 解析超时（20 分钟未返回结果）。${
               pollLastError ? `最后状态：${pollLastError}。` : ""
             }请重试，或刷新后从历史记录中查看。`
           );
@@ -665,39 +660,17 @@ export default function Home() {
       } catch (e) {
         setOutlineError(e instanceof Error ? e.message : String(e));
         setUploadStage("idle");
-        setMineruStatus("");
+        setParseStatusText("");
         return;
       }
 
       // Use server-parsed content if available; otherwise client extraction
       let full = "";
-      if (serverParsedText) {
-        full = serverParsedText;
-        // 检测「MinerU 失败但 pdfjs 兜底成功」的情形：
-        // polling 返回 done + parsedText，但 markdown / blocks 仍是 null。
-        // 这种情况下用户看到的是纯文本视图，没有任何图表/分块/标题结构，
-        // 必须明确告诉用户发生了什么，否则会被当成「PDF 显示有问题」。
-        if (!serverMarkdown && !serverBlocks) {
-          setMineruStatus(
-            "⚠️ MinerU 结构化解析失败，已切换到 pdfjs 简化模式（仅纯文本，无图表/分块视图）。可重试上传以获得完整结构。"
-          );
-        } else {
-          setMineruStatus("");
-        }
+      if (serverParsedText || serverBlocks?.length) {
+        full = serverParsedText || "";
       } else {
         try {
-          const lib = await import("pdfjs-dist");
-          lib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${lib.version}/pdf.worker.min.mjs`;
-          const doc = await lib.getDocument({ data: new Uint8Array(bufForText) }).promise;
-          for (let i = 1; i <= doc.numPages; i++) {
-            const page = await doc.getPage(i);
-            const tc = await page.getTextContent();
-            const pageText = tc.items
-              .map((it: any) => (typeof it.str === "string" ? it.str : ""))
-              .join(" ");
-            full += `\n[Page ${i}]\n${pageText}\n`;
-            page.cleanup();
-          }
+          full = await readPdfText(buf);
         } catch (e) {
           // ignore; we'll still try analyze with empty text
         }
@@ -707,135 +680,20 @@ export default function Home() {
       setPaperText(full);
       setPaperMarkdown(serverMarkdown);
       setPaperBlocks(serverBlocks);
-      setPaperImagesDir(serverImagesDir);
-      setMineruStatus("");
+      setParseStatusText("");
 
-      // Auto-switch from the initial PDF view to 智能解析 now that the
-      // parsed content is ready — but only if the user hasn't manually
-      // picked a different tab during the wait. If they did, we leave
-      // them on whatever they chose.
-      if (!userTouchedTabRef.current && (serverBlocks || serverMarkdown)) {
-        setActiveView("blocks");
-      }
-
-      // Trigger Stage 1 analysis (3 parallel LLM calls — questionBackground /
-      // novelty / limitsOpportunities). Returns immediately with the 3 parts;
-      // argumentSpine stays null until figures finish (Stage 2).
-      setUploadStage("analyzing");
-      setOutlineLoading(true);
-      try {
-        const res = await fetch("/api/analyze", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...refreshLLMHeaders(),
-          },
-          body: JSON.stringify({
-            text: full,
-            markdown: serverMarkdown || undefined,
-            title: file.name,
-            paperId: serverPaperId,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setOutline(data.outline);
-        setUploadStage("done");
-        // 用户最新反馈："开始的时候就展开成这样就可以了" — outline 出现后
-        // 左侧 全文框架 保持展开（不再自动折叠），用户能看到第一层内容。
-        // 之前的 auto-collapse 行为已废弃；用户可手动点 header 右上方的
-        // ChevronRight 来折叠整个面板。
-        setOutlineCollapsed(false);
-      } catch (e) {
-        setOutlineError(e instanceof Error ? e.message : String(e));
-        setUploadStage("idle");
-      } finally {
-        setOutlineLoading(false);
-      }
-
-      // ── Stage 2: trigger figure analysis (Call A) in parallel with Stage 1.
-      // This runs AFTER MinerU's figure extraction (which happened during
-      // upload). Call A is one LLM call for all figures + writes back the
-      // argumentSpine. We poll for completion so the UI updates as figures
-      // become ready.
-      // ─────────────────────────────────────────────────────────────────
+      // Keep the PDF and reading position. Expensive analysis stays on the
+      // explicit 生成分析 action; already-extracted figures do not require a model.
       if (serverPaperId) {
-        setFiguresLoading(true);
-        setFiguresStatus("extracting");
-        // Fire-and-forget the figures POST (Call A). It writes to DB on
-        // completion; we poll the GET endpoint for results.
-        fetch("/api/figures", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...refreshLLMHeaders(),
-          },
-          body: JSON.stringify({ paperId: serverPaperId }),
-        }).catch((e) => {
-          console.warn("[figures] Call A trigger failed:", e);
-          setFiguresStatus("error");
-        });
-
-        // Poll for figures + updated analysisJson + citations.
-        // We also drive the figuresStatus state machine here so the
-        // OutlinePanel 论证主线 progress indicator reflects the current
-        // sub-step (extracting → call-a → spine → done).
-        let pollCount = 0;
-        const poll = async () => {
-          pollCount++;
-          try {
-            const [figRes, analysisRes, paperRes] = await Promise.all([
-              fetch(`/api/figures?paperId=${serverPaperId}`).then((r) => r.json()),
-              fetch(`/api/analyze?paperId=${serverPaperId}`).then((r) => r.json()),
-              fetch(`/api/paper/${serverPaperId}`).then((r) => r.json()),
-            ]);
-            if (Array.isArray(figRes.figures)) {
-              setFigures(figRes.figures as Figure[]);
-            }
-            // Refresh outline if analysisJson has been updated (spine filled)
-            if (analysisRes.outline) {
-              setOutline(analysisRes.outline as Outline);
-            }
-            // Load citations (for panel chip click → quote jump)
-            if (Array.isArray(paperRes.citations)) {
-              setCitations(paperRes.citations as Citation[]);
-            }
-
-            // ── Drive the figuresStatus state machine ──
-            const figs: Figure[] = Array.isArray(figRes.figures) ? figRes.figures : [];
-            const allHaveQuestion =
-              figs.length > 0 && figs.every((f) => f.question);
-            const spineReady = !!analysisRes.outline?.argumentSpine;
-
-            if (spineReady && allHaveQuestion) {
-              setFiguresStatus("done");
-              setFiguresLoading(false);
-              return; // stop polling
-            }
-            if (allHaveQuestion && !spineReady) {
-              setFiguresStatus("spine");
-            } else if (figs.length > 0 && !allHaveQuestion) {
-              setFiguresStatus("call-a");
-            } else if (pollCount > 1) {
-              // After 2+ polls still no figures — likely Call A still
-              // processing or figure extraction slow. Stay in extracting.
-              setFiguresStatus("extracting");
-            }
-
-            // Safety: stop after ~6 minutes of polling (90 iterations × 4s)
-            if (pollCount > 90) {
-              console.warn("[poll] exhausted 90 iterations, giving up");
-              setFiguresStatus("error");
-              setFiguresLoading(false);
-              return;
-            }
-          } catch (e) {
-            console.warn("[poll] figures/analyze fetch failed:", e);
+        try {
+          const response=await fetch("/api/figures?paperId="+encodeURIComponent(serverPaperId));
+          if(response.ok) {
+            const data=await response.json();
+            if(Array.isArray(data.figures)) setFigures(data.figures);
           }
-          setTimeout(poll, 4000);
-        };
-        setTimeout(poll, 3000);
+        } catch { /* PDF and translations remain available */ }
       }
+      setUploadStage("done");
     },
     []
   );
@@ -846,8 +704,8 @@ export default function Home() {
     if (!source || params.has("paperId") || params.has("p")) return;
 
     const controller = new AbortController();
-    setOpeningSavedPaper(true);
-    fetchFolderPdf(source, AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]))
+    queueMicrotask(()=>{if(!controller.signal.aborted) setOpeningSavedPaper(true);});
+    withRequestTimeout(controller.signal, 30_000, signal => fetchFolderPdf(source, signal))
       .then((result) => {
         if (controller.signal.aborted) return;
         if ("paperId" in result) window.location.replace(paperLink(result.paperId));
@@ -862,56 +720,32 @@ export default function Home() {
     return () => controller.abort();
   }, [onFile]);
 
-  /** Translate text chosen from the PDF selection toolbar. */
-  const onTextSelect = useCallback((text: string) => {
-    setRightTab("translation");
-    setSelectedText(text);
-    setSelectionNonce((n) => n + 1);
-  }, []);
-
   const jumpToSourcePage = useCallback((page: number) => {
     setActiveView("pdf");
+    setTarget(null);
+    setHighlightToken(null);
+    setAgent("closed");
+    setReadingPage(page);
     setJumpToPage((last) => ({ pageIndex: page, nonce: (last?.nonce ?? 0) + 1 }));
   }, []);
 
   const onImageSelect = useCallback((b64: string) => {
+    setAgentQuote("");
     setAttachedImage(b64);
+    setAgent("float");
   }, []);
 
-  /**
-   * Outline-child click — jump to the related paragraph.
-   * Does NOT force-switch the tab. If we're in mindmap view, switch to blocks
-   * (because the mindmap can't show a jump). Otherwise stay in current view.
-   */
-  const onChildClick = useCallback(
-    (child: OutlineChild, _section: OutlineSection) => {
-      setActiveChildId(child.id);
-      setHighlightToken({
-        quote: child.quote || "",
-        keywords: child.keywords || [],
-        nonce: Date.now(),
-      });
-      // Only auto-switch out of mindmap view (which can't display jumps)
-      if (activeView === "mindmap") {
-        setActiveView("blocks");
-      }
-      // Tell BlockReader imperatively too (in case it's already mounted)
-      setTimeout(() => {
-        blockReaderRef.current?.scrollToText(child.quote || "", child.keywords || []);
-      }, 50);
-    },
-    [activeView]
-  );
-
-  // Heading-navigator click handler was removed — paragraph navigation is
-  // now handled inside BlockReader via the side drawer (no parent wiring
-  // needed). activeHeadingText is kept for potential future use but no
-  // longer drives any UI.
+  const onChildClick = useCallback((child: OutlineChild, _section: OutlineSection) => {
+    setActiveChildId(child.id);
+    setTarget(null);
+    setActiveView("pdf");
+    setHighlightToken({ quote: child.quote || "", keywords: child.keywords || [], nonce: Date.now() });
+  }, []);
 
   const stageLabel: Record<UploadStage, string> = {
     idle: "",
     uploading: "上传中…",
-    parsing: "MinerU 解析中…",
+    parsing: "正在解析 PDF…",
     analyzing: "AI 分析中…",
     done: "分析完成",
   };
@@ -921,7 +755,7 @@ export default function Home() {
   return (
     <div className={cn(hub.shell, styles.workspace, "h-dvh w-full flex flex-col overflow-hidden")}>
       {/* Header */}
-      <header className={cn(styles.header, "flex shrink-0 flex-wrap items-center gap-2 px-4 py-2.5 xl:gap-3")}>
+      <header className={cn(styles.header, "flex shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-2 md:flex-wrap md:overflow-visible xl:gap-3")}>
         <Link href={READER_HOME} aria-label="返回阅读首页" className="flex items-center gap-2">
           <div className="size-8 rounded-lg bg-white/15 ring-1 ring-inset ring-white/20 flex items-center justify-center">
             <BookOpen className="h-4 w-4 text-white" />
@@ -1063,22 +897,19 @@ export default function Home() {
             and the dropdown still lists the configured limits for
             transparency. */}
         {quota && (
-          <DropdownMenu>
+          <DropdownMenu onOpenChange={(open) => { if (open) refreshQuota(); }}>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
                 className="h-8 gap-1.5 text-white hover:bg-white/15 hover:text-white dark:hover:bg-white/15"
-                title="今日剩余额度（每日 00:00 UTC+8 重置）"
+                title="今日 AI 额度（每日 00:00 UTC+8 重置）"
               >
                 <Gauge className="h-3.5 w-3.5" />
                 {quota.isAdmin ? (
                   <span className="text-[11px] font-medium">不限量</span>
                 ) : (
-                  <span className="text-[11px] tabular-nums">
-                    {quota.actions.mineru_parse.count}/
-                    {quota.actions.mineru_parse.limit}
-                  </span>
+                  <span className="text-[11px]">AI 额度</span>
                 )}
               </Button>
             </DropdownMenuTrigger>
@@ -1197,27 +1028,43 @@ export default function Home() {
         </div>
       )}
 
-      {parseNotice && (
+      {parseNotice?.includes("核对") && (
         <div className="px-4 py-2 text-xs bg-amber-50 text-amber-900 border-b border-amber-200">
           {parseNotice}
         </div>
       )}
 
       {/* 5-panel resizable layout */}
-      <div className={cn(styles.panels, "flex-1 min-h-0 hidden md:block")}>
-        <PanelGroup direction="horizontal" autoSaveId="medreader-h">
-          {/* Left: Outline Panel only (4-layer 全文框架 + Figure 链) —
-              HeadingNavigator was removed; paragraph navigation is now a
-              button inside the 智能解析 toolbar (opens a side drawer). */}
-          <Panel defaultSize={20} minSize={14} collapsible={false}>
+      <div className={cn(styles.panels, "flex-1 min-h-0")}>
+        <PanelGroup direction={compact?"vertical":"horizontal"} autoSaveId={compact?"reader-mobile-v":showOutline?"reader-with-outline":"reader-focus"}>
+          {!compact && showOutline && <Panel id="outline" order={1} defaultSize={18} minSize={14} collapsible={false}>
             <div className="h-full border-r bg-card flex flex-col">
               <div
                 className={cn(
                   "min-h-0",
-                  outlineCollapsed ? "flex-shrink-0" : "flex-1 overflow-hidden"
+                  outlineCollapsed && outline ? "flex-shrink-0" : "flex-1 overflow-hidden"
                 )}
               >
-                <OutlinePanel
+                {!outline && index.pages.length>0 && !outlineLoading ? (
+                  <nav aria-label="文献页码" className="flex h-full min-h-0 flex-col">
+                    <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
+                      <BookOpenText className="size-4 text-[var(--hub-accent)]"/>原文导航
+                      <span className="ml-auto text-xs font-normal text-muted-foreground">{index.count} 页</span>
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                      {index.pages.map(({page,paragraphs,quality})=>{
+                        const first=paragraphs.find(s=>!s.secondary && s.pages[0]===page && s.text.length>=24);
+                        return <button key={page} type="button" aria-current={readingPage===page?"page":undefined}
+                          className={cn("mb-1 flex w-full items-start gap-2.5 rounded-lg px-2 py-2.5 text-left text-xs hover:bg-muted",readingPage===page && "bg-[var(--hub-highlight)] text-[var(--hub-accent)]")}
+                          onClick={()=>jumpToSourcePage(page)}>
+                          <span className="mt-0.5 font-mono text-muted-foreground">{String(page).padStart(2,"0")}</span>
+                          <span className="line-clamp-2 leading-relaxed">{first?.text || (quality==="image"?"图像页":"第 "+page+" 页")}</span>
+                        </button>;
+                      })}
+                    </div>
+                    {paperText && <div className="border-t p-3"><Button size="sm" variant="outline" className="w-full" disabled={isBusy} onClick={analyzeSavedPaper}>生成全文框架</Button></div>}
+                  </nav>
+                ) : <OutlinePanel
                   outline={outline}
                   loading={outlineLoading}
                   onChildClick={onChildClick}
@@ -1229,65 +1076,34 @@ export default function Home() {
                   citations={citations}
                   figuresStatus={figuresStatus}
                   uploadStage={uploadStage}
-                  mineruStatus={mineruStatus}
+                  parseStatusText={parseStatusText}
                   llmHeaders={llmHeaders}
+                  onAskImage={onImageSelect}
                   onPanelChipClick={(quote, pageIndex) => {
-                    // Jump to the citing sentence in BOTH views:
-                    //  - 智能解析 (blocks): use highlightToken (quote-based match)
-                    //  - 原文 PDF: use jumpToPage (direct page scroll)
-                    setHighlightToken({
-                      quote,
-                      keywords: [],
-                      nonce: Date.now(),
-                    });
-                    if (pageIndex && pageIndex > 0) {
-                      setJumpToPage({ pageIndex, nonce: Date.now() });
-                    }
-                    // Stay in current view if user is in blocks; otherwise
-                    // switch to blocks so they see the highlight.
-                    if (activeView === "mindmap" || activeView === "pdf") {
-                      setActiveView("blocks");
-                    }
-                    setTimeout(() => {
-                      blockReaderRef.current?.scrollToText(quote, []);
-                    }, 50);
+                    if (pageIndex > 0) jumpToSourcePage(pageIndex);
+                    else setActiveView("pdf");
+                    if (quote) setHighlightToken({ quote, keywords: [], nonce: Date.now() });
                   }}
-                  onJumpToPage={(pageIndex) => {
-                    // Switch to PDF view + signal PdfViewer to scroll to that page.
-                    setActiveView("pdf");
-                    // Defer the jump so PdfViewer has mounted before it tries
-                    // to scroll (otherwise pagesRef is empty).
-                    setTimeout(() => {
-                      setJumpToPage({ pageIndex, nonce: Date.now() });
-                    }, 80);
-                  }}
-                />
+                  onJumpToPage={jumpToSourcePage}
+                />}
               </div>
             </div>
-          </Panel>
-          <PanelResizeHandle className="resize-handle-h" />
+          </Panel>}
+          {!compact && showOutline && <PanelResizeHandle className="resize-handle-h" />}
 
-          {/* Center: Blocks / PDF / Mindmap tabs */}
-          <Panel defaultSize={50} minSize={30}>
+          <Panel id="source" order={2} defaultSize={compact?46:showOutline?50:60} minSize={30}>
             <div className="h-full flex flex-col bg-muted/30">
               <Tabs
                 value={activeView}
-                onValueChange={(v) => {
-                  setActiveView(v as "blocks" | "pdf" | "mindmap");
-                  // User has manually chosen a tab — don't auto-switch later.
-                  markTabTouched();
-                }}
+                onValueChange={(v) => setActiveView(v === "mindmap" ? "mindmap" : "pdf")}
                 className="flex-1 flex flex-col min-h-0 gap-0"
               >
                 <div className="border-b bg-[var(--hub-surface)] px-3 py-1.5 flex items-center gap-2 overflow-x-auto">
+                  {!compact && <Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label={showOutline?"收起大纲":"展开大纲"} onClick={()=>setShowOutline(v=>!v)}><PanelLeft className="size-4"/></Button>}
                   <TabsList className="h-8">
                     <TabsTrigger value="pdf" className="text-xs gap-1.5 h-7">
                       <FileText className="h-3.5 w-3.5" />
                       原文 PDF
-                    </TabsTrigger>
-                    <TabsTrigger value="blocks" className="text-xs gap-1.5 h-7">
-                      <LayoutGrid className="h-3.5 w-3.5" />
-                      智能解析
                     </TabsTrigger>
                     <TabsTrigger value="mindmap" className="text-xs gap-1.5 h-7">
                       <Network className="h-3.5 w-3.5" />
@@ -1295,7 +1111,7 @@ export default function Home() {
                     </TabsTrigger>
                   </TabsList>
                   {/* Display the real paper title (extracted from the PDF
-                      by MinerU) when available. Fall back to the filename
+                      during parsing) when available. Fall back to the filename
                       only while the paper is still being parsed or if title
                       extraction failed. */}
                   {(outline?.title || fileName) && (
@@ -1309,27 +1125,15 @@ export default function Home() {
                 </div>
 
                 <TabsContent
-                  value="blocks"
+                  value="pdf" forceMount
                   className="flex-1 mt-0 min-h-0 data-[state=inactive]:hidden"
                 >
-                  <BlockReader
-                    ref={blockReaderRef}
-                    fallbackText={paperText}
-                    markdown={paperMarkdown}
-                    blocks={paperBlocks}
-                    imagesDir={paperImagesDir}
-                    loading={uploadStage === "parsing" || uploadStage === "uploading"}
-                    statusMessage={mineruStatus}
-                    onParagraphClick={onTextSelect}
-                    highlightToken={highlightToken}
-                  />
-                </TabsContent>
-
-                <TabsContent
-                  value="pdf"
-                  className="flex-1 mt-0 min-h-0 data-[state=inactive]:hidden"
-                >
-                  {!fileData && !paperId && !fileName && !isBusy ? (
+                  {pdfError && !pdfFile ? (
+                    <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 p-6 text-sm">
+                      <p>{pdfError}</p>
+                      <Button variant="outline" onClick={() => window.location.reload()}>重试打开原文</Button>
+                    </div>
+                  ) : !pdfFile && !paperId && !fileName && !isBusy ? (
                     <div className="h-full overflow-auto bg-[var(--hub-background)] p-3 lg:p-5">
                       <section className={cn(hub.workbench, styles.welcome)} aria-labelledby="start-reading">
                         <div className="relative z-10 flex flex-col items-center px-4 py-8 text-center">
@@ -1351,10 +1155,16 @@ export default function Home() {
                     </div>
                   ) : (
                     <PdfViewer
-                      key={paperId ?? "new-paper"}
-                      fileData={fileData}
+                      key={pdfFile?.revision}
+                      paperId={paperId}
+                      fileData={pdfFile?.data ?? null}
                       fileName={fileName}
-                      onTextSelect={onTextSelect}
+                      onDocument={setDoc}
+                      readingPages={index.pages}
+                      paragraph={rightTab==="bilingual"?target:null}
+                      onReadingPage={setReadingPage}
+                      onParagraph={(row,n)=>pickParagraph(row,n,false)}
+                      onAsk={askAgent}
                       onImageSelect={onImageSelect}
                       highlightToken={highlightToken}
                       jumpToPage={jumpToPage}
@@ -1376,14 +1186,9 @@ export default function Home() {
                     figures={figures}
                     onChildClick={onChildClick}
                     onFigureClick={(figureLabel) => {
-                      // Jump back to left panel — expand that figure card.
-                      // For now we just switch to blocks view; the left panel
-                      // will show the figure card.
-                      // (The user can manually expand it — we'd need to add
-                      // imperative API to OutlinePanel for auto-expand.)
-                      console.log(`[onFigureClick] ${figureLabel}`);
-                      // Switch out of mindmap to blocks
-                      setActiveView("blocks");
+                      const figure = figures.find((f) => f.label === figureLabel);
+                      if (figure?.pageIndex && figure.pageIndex > 0) jumpToSourcePage(figure.pageIndex);
+                      else setActiveView("pdf");
                     }}
                   />
                 </TabsContent>
@@ -1391,27 +1196,23 @@ export default function Home() {
               </Tabs>
             </div>
           </Panel>
-          <PanelResizeHandle className="resize-handle-h" />
+          <PanelResizeHandle className={compact?"resize-handle-v":"resize-handle-h"} />
 
-          {/* Right: translation + chat */}
-          <Panel defaultSize={30} minSize={24}>
-            <PanelGroup direction="vertical" autoSaveId="medreader-right-v">
-              <Panel defaultSize={42} minSize={20}>
-                <Tabs value={rightTab} onValueChange={setRightTab} className="flex h-full min-h-0 flex-col gap-0 border-b bg-card">
+          {/* Translation stays mounted while the floating Agent is open. */}
+          <Panel id="tools" order={3} defaultSize={compact?54:showOutline?32:40} minSize={compact?28:25}>
+            <div className="relative flex h-full min-h-0 flex-col bg-card">
+                <Tabs value={rightTab} onValueChange={v=>{setRightTab(v);setAgent("closed");}} className="flex min-h-0 flex-1 flex-col gap-0 bg-card">
                   <div className="shrink-0 border-b bg-[var(--hub-surface)] px-2 py-1.5">
                     <TabsList className="h-8" aria-label="阅读工具">
-                      <TabsTrigger value="translation" className="px-3 text-xs">翻译</TabsTrigger>
+                      <TabsTrigger value="bilingual" className="px-3 text-xs">段落对照</TabsTrigger>
                       <TabsTrigger value="annotations" className="px-3 text-xs">标注</TabsTrigger>
                     </TabsList>
                   </div>
-                  <TabsContent forceMount value="translation" className="min-h-0 flex-1 data-[state=inactive]:hidden">
-                    <TranslationPanel
-                      selectedText={selectedText}
-                      paperId={paperId}
-                      onJumpToPage={jumpToSourcePage}
-                      selectionNonce={selectionNonce}
-                      llmHeaders={llmHeaders}
-                    />
+                  <TabsContent forceMount value="bilingual" className="min-h-0 flex-1 data-[state=inactive]:hidden">
+                    <BilingualPanel key={[userId,paperId,pdfFile?.revision,modelVersion].join("/")}
+                      paperId={paperId} headers={llmHeaders} {...index} page={readingPage}
+                      active={target?.row || null} onLocate={pickParagraph} onPage={jumpToSourcePage}
+                      onAsk={askAgent} onSettings={()=>setLlmSettingsOpen(true)} />
                   </TabsContent>
                   <TabsContent value="annotations" className="min-h-0 flex-1">
                     <PdfAnnotationsPanel
@@ -1427,14 +1228,22 @@ export default function Home() {
                     />
                   </TabsContent>
                 </Tabs>
-              </Panel>
-              <PanelResizeHandle className="resize-handle-v" />
-              <Panel defaultSize={58} minSize={20}>
-                <div className="h-full bg-card">
-                  <ChatPanel
+              <div className="flex shrink-0 items-center justify-end border-t bg-card px-3 py-2">
+                <Button className="h-9 gap-2 rounded-full bg-[var(--hub-accent-fill)] px-4 text-[var(--hub-on-accent)] shadow-md hover:bg-[var(--hub-accent-fill)] hover:brightness-110"
+                  onClick={()=>setAgent("float")} aria-expanded={agent!=="closed"}><Bot className="size-4"/>Agent 提问</Button>
+              </div>
+              <aside aria-label="Agent 对话" className={cn("absolute z-20 flex flex-col overflow-hidden border bg-card shadow-2xl",
+                agent==="closed"?"hidden":agent==="full" || compact?"inset-0":"inset-x-2 bottom-2 h-[min(65%,580px)] min-h-[260px] rounded-2xl")}>
+                <div className="absolute right-2 top-1.5 z-10 flex gap-1">
+                  {!compact && <Button size="icon" variant="ghost" className="size-7" aria-label={agent==="full"?"还原提问窗":"展开提问窗"}
+                    onClick={()=>setAgent(agent==="full"?"float":"full")}>{agent==="full"?<Minimize2/>:<Maximize2/>}</Button>}
+                  <Button size="icon" variant="ghost" className="size-7" aria-label="收起提问窗" onClick={()=>setAgent("closed")}><Minus/></Button>
+                </div>
+                <ChatPanel key={pdfFile?.revision}
+                    onClearQuote={()=>setAgentQuote("")}
                     attachedImage={attachedImage}
                     onClearAttachedImage={() => setAttachedImage(null)}
-                    selectedText={selectedText}
+                    selectedText={agentQuote}
                     paperMarkdown={paperMarkdown || undefined}
                     paperText={paperText || undefined}
                     paperId={paperId}
@@ -1442,9 +1251,8 @@ export default function Home() {
                     llmHeaders={llmHeaders}
                     visionHeaders={visionHeaders}
                   />
-                </div>
-              </Panel>
-            </PanelGroup>
+              </aside>
+            </div>
           </Panel>
         </PanelGroup>
       </div>
@@ -1470,22 +1278,13 @@ export default function Home() {
         open={llmSettingsOpen}
         onOpenChange={setLlmSettingsOpen}
         onSaved={() => {
+          setModelVersion(v=>v+1);
           setLlmHeaders(refreshLLMHeaders());
           setVisionHeaders(refreshVisionHeaders());
           setLlmConfigured(hasUserLLMConfig());
         }}
       />
 
-      {/* Mobile / small screen warning */}
-      <div className="md:hidden fixed inset-0 bg-background z-50 flex items-center justify-center p-6 text-center">
-        <div className="space-y-3">
-          <BookOpen className="h-10 w-10 mx-auto text-primary" />
-          <p className="text-sm font-medium">请使用更大屏幕访问</p>
-          <p className="text-xs text-muted-foreground">
-            MedReader Agent 需要至少 1024px 宽度以同时显示五个面板
-          </p>
-        </div>
-      </div>
     </div>
   );
 }

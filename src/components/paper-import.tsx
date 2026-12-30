@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { withRequestTimeout } from "@/lib/request-timeout";
 import { fetchFolderPdf } from "@/lib/reading-folder-client";
 import { paperLink } from "@/lib/reader-links";
 
@@ -39,9 +40,8 @@ export default function PaperImport({ busy, signedIn, onImport, triggerRef }: {
     if (!signedIn) return;
 
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
     const url = refresh === 0 ? "/api/reading-folder?availability=1" : "/api/reading-folder";
-    fetch(url, { signal, cache: "no-store" })
+    withRequestTimeout(controller.signal, 10_000, signal => fetch(url, { signal, cache: "no-store" }))
       .then(async (response) => {
         const data = await response.json() as ReadingFolder;
         if (!response.ok && !data.directory) throw new Error(data.error);
@@ -87,8 +87,7 @@ export default function PaperImport({ busy, signedIn, onImport, triggerRef }: {
     setReadingFile(name);
 
     try {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
-      const result = await fetchFolderPdf(name, signal);
+      const result = await withRequestTimeout(controller.signal, 30_000, signal => fetchFolderPdf(name, signal));
       if (controller.signal.aborted) return;
       if ("paperId" in result) {
         window.location.assign(paperLink(result.paperId));

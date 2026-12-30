@@ -1,7 +1,3 @@
-/**
- * Daily quota tracking — protects against MinerU's 1000-page/day cap and
- * provides software-level trial limits for anonymous users.
- */
 
 import { db } from "./db";
 import type { Prisma } from "@prisma/client";
@@ -9,7 +5,6 @@ import type { Prisma } from "@prisma/client";
 // Per-user-per-day caps
 // Admins bypass these limits entirely (see roleBypassesQuota).
 export const QUOTA_LIMITS = {
-  mineru_parse: 20,    // 20 PDFs/day per user (raised from 10 on user request)
   chat: 50,            // 50 chat messages/day per user
   translate: 100,      // 100 translations/day per user
   vision: 20,          // 20 vision Q&As/day per user
@@ -42,8 +37,7 @@ function ipHash(req?: Request): string | null {
  *
  * Admins are exempt from per-day caps on all metered actions so they can
  * keep testing / demoing the product even after a normal user would have
- * been throttled. The MinerU upstream quota is still the real ceiling —
- * we just stop software-blocking admins locally.
+ * been throttled.
  */
 export function roleBypassesQuota(role?: string | null): boolean {
   return role === "admin";

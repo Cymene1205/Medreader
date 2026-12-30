@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     "MedReader Agent",
     "AI 文献阅读",
     "医学文献",
-    "MinerU",
+    "PDF",
     "DeepSeek",
     "Next.js",
     "学术工具",
@@ -61,6 +61,7 @@ export default function RootLayout({
             `TypeError: Math.sumPrecise is not a function` on older browsers
             and PDF rendering silently fails with a blank canvas.
             Loaded synchronously in <head> so it executes before hydration. */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts -- compatibility APIs must exist before PDF.js initializes */}
         <script src="/polyfills.js" />
       </head>
       <body

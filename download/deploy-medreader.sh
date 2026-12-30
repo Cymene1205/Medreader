@@ -2,9 +2,9 @@
 # =============================================================================
 # MedReader Agent — one-shot deploy script
 # =============================================================================
-# Run on the server (47.253.133.131) as root / sudo user:
-#   scp deploy-medreader.sh root@47.253.133.131:/opt/medreader/
-#   ssh root@47.253.133.131
+# Run on the server (medreader.example.com) as root / sudo user:
+#   scp deploy-medreader.sh root@medreader.example.com:/opt/medreader/
+#   ssh root@medreader.example.com
 #   cd /opt/medreader && bash deploy-medreader.sh
 #
 # What this does:
@@ -49,8 +49,6 @@ ZHIPU_KEY="${VISION_API_KEY:-}"
 # DeepSeek chat LLM key provided by user
 DEEPSEEK_KEY="${DEEPSEEK_API_KEY:-}"
 
-# MinerU PDF parsing API token provided by user
-MINERU_TOKEN="${MINERU_API_TOKEN:-}"
 
 # Helper: ensure a key exists in .env.production with a specific value
 ensure_var() {
@@ -65,7 +63,6 @@ ensure_var() {
 }
 
 ensure_var "DEEPSEEK_API_KEY" "$DEEPSEEK_KEY"
-ensure_var "MINERU_API_TOKEN" "$MINERU_TOKEN"
 ensure_var "VISION_BASE_URL"  "https://open.bigmodel.cn/api/paas/v4"
 ensure_var "VISION_API_KEY"   "$ZHIPU_KEY"
 ensure_var "VISION_MODEL"     "glm-4v-flash"
@@ -82,7 +79,7 @@ for i in $(seq 1 18); do
   echo "    attempt $i: $status"
   if [ "$status" = "healthy" ]; then
     echo ""
-    echo "✅ Deploy success. Visit http://47.253.133.131:3000"
+    echo "✅ Deploy success. Visit http://medreader.example.com:3000"
     exit 0
   fi
   sleep 5

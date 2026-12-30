@@ -3,7 +3,7 @@
 # =============================================================================
 # Stage 1 — deps: install production + dev dependencies (needed for build)
 # =============================================================================
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 
 # Bun is used by the project's `start` script in dev. Keep it for parity
@@ -32,7 +32,7 @@ RUN if [ -f package-lock.json ]; then \
 # =============================================================================
 # Stage 2 — builder: compile the Next.js standalone output
 # =============================================================================
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
 RUN npm install -g bun
@@ -57,19 +57,19 @@ RUN npm run build
 # =============================================================================
 # Stage 3 — runner: minimal runtime image
 # =============================================================================
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
 # Runtime needs:
 #   - tini            PID 1 init, properly forwards signals & reaps zombies
-#   - ca-certificates TLS for MinerU / DeepSeek / OAuth calls
+#   - ca-certificates TLS for DeepSeek / OAuth calls
 RUN apk add --no-cache tini ca-certificates
 
 ENV NODE_ENV=production
 # Port the standalone server listens on. docker-compose maps 3000:3000.
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-# Where uploaded PDFs + MinerU-extracted images live.
+# Where uploaded PDFs + locally extracted images live.
 # MUST match the volume mount in docker-compose.yml (./uploads:/app/uploads).
 # Without this, the upload route falls back to /home/z/my-project/uploads
 # (the dev sandbox path) which doesn't exist in the alpine container —

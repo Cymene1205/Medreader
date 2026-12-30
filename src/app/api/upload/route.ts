@@ -8,25 +8,18 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { trackEvent } from "@/lib/track";
 import { ensurePaperParsing } from "@/lib/paper-parse";
-import { pdfDigest } from "@/lib/pdf-digest";
-import { MAX_UPLOAD_BYTES } from "@/lib/pdf-upload";
-import { checkAndIncrement } from "@/lib/quota";
+import { pdfDigest, storedPdfMatches } from "@/lib/pdf-digest";
+import { hasPdfHeader, INVALID_PDF_MESSAGE, MAX_UPLOAD_BYTES } from "@/lib/pdf-upload";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 const uploadsDir = process.env.UPLOADS_DIR || "/home/z/my-project/uploads";
 
-class ParseQuotaExceeded extends Error {
-  constructor(readonly quota: { count: number; limit: number }) {
-    super(`今日 PDF 解析额度已用尽（${quota.count}/${quota.limit}）。明日 0:00 (UTC+8) 重置。`);
-  }
-}
-
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    const user = session?.user as { id?: string; role?: string } | undefined;
+    const user = session?.user as { id?: string } | undefined;
     const userId = user?.id;
     if (!userId) {
       return NextResponse.json({ error: "请先登录后再上传 PDF", code: "UNAUTHORIZED" }, { status: 401 });
@@ -45,13 +38,17 @@ export async function POST(req: NextRequest) {
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!hasPdfHeader(bytes)) {
+      return NextResponse.json({ error: INVALID_PDF_MESSAGE, code: "INVALID_PDF" }, { status: 400 });
+    }
     const identity = { userId_pdfDigest: { userId, pdfDigest: pdfDigest(bytes) } };
     const match = await db.paperPdfIdentity.findUnique({
       where: identity,
-      select: { paper: { select: { id: true, parseStatus: true } } },
+      select: { paper: { select: { id: true, parseStatus: true, filePath: true } } },
     });
     const existing = match?.paper;
-    if (existing && existing.parseStatus !== "error") {
+    if (existing && existing.parseStatus !== "error" &&
+        await storedPdfMatches(existing.filePath, bytes.length, identity.userId_pdfDigest.pdfDigest)) {
       return NextResponse.json({ paperId: existing.id, reused: true });
     }
 
@@ -66,8 +63,11 @@ export async function POST(req: NextRequest) {
           let paperId: string;
           if (existing) {
             const claimed = await tx.paper.updateMany({
-              where: { id: existing.id, parseStatus: "error" },
-              data: { filePath: storedPath, parseStatus: "pending", parseMessage: null, mineruTaskId: null },
+              // Concurrent repairs must not overwrite the winner or create a second paper.
+              where: { id: existing.id, parseStatus: existing.parseStatus, filePath: existing.filePath },
+              data: existing.parseStatus === "done"
+                ? { filePath: storedPath }
+                : { filePath: storedPath, parseStatus: "pending", parseMessage: null },
             });
             if (!claimed.count) return null;
             paperId = existing.id;
@@ -80,9 +80,7 @@ export async function POST(req: NextRequest) {
             await tx.paperPdfIdentity.create({ data: { ...identity.userId_pdfDigest, paperId } });
           }
 
-          const quota = await checkAndIncrement("mineru_parse", userId, req, user.role, tx);
-          if (!quota.ok) throw new ParseQuotaExceeded(quota);
-          return { paperId, quota: { count: quota.count, limit: quota.limit } };
+          return { paperId };
         });
       } catch (error) {
         if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
@@ -93,6 +91,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ paperId: winner.paperId, reused: true });
       }
       saved = true;
+      if (existing?.parseStatus === "done") {
+        // The reader reloads the existing outline, annotations and translations.
+        return NextResponse.json({ paperId: existing.id, reused: true, restored: true });
+      }
 
       trackEvent(userId, "upload_pdf", file.name).catch(() => {});
       ensurePaperParsing(result.paperId, storedPath).catch((error) => {
@@ -101,16 +103,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ...result,
         reused: false,
-        parseMode: process.env.PDF_PARSE_MODE === "local" ? "local" : "mineru",
         uploadUrl: storedPath,
       });
     } finally {
       if (!saved) await rm(storedPath, { force: true }).catch(console.error);
     }
   } catch (error) {
-    if (error instanceof ParseQuotaExceeded) {
-      return NextResponse.json({ error: error.message, quota: error.quota }, { status: 429 });
-    }
     console.error("[upload] failed:", error);
     return NextResponse.json({ error: "无法导入 PDF，请稍后重试" }, { status: 500 });
   }

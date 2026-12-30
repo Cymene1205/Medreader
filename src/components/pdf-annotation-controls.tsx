@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Highlighter, Languages, MessageSquare, Trash2, X } from "lucide-react";
+import { Highlighter, MessageSquare, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_ANNOTATION_NOTE, type AnnotationInput, type PdfAnnotation } from "@/lib/pdf-annotations";
@@ -9,21 +9,21 @@ import { cn } from "@/lib/utils";
 
 type Mark = Omit<AnnotationInput, "note">;
 
-export function PdfAnnotationControls({ mark, existing, allowSave, anchor, save, remove, translate, close }: {
+export function PdfAnnotationControls({ mark, existing, allowSave, anchor, save, remove, ask, close }: {
   mark: Mark;
   existing?: PdfAnnotation;
   allowSave: boolean;
   anchor: { left: number; top: number; bottom: number; viewerWidth: number; viewerHeight: number };
   save: (input: AnnotationInput, id?: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
-  translate: () => void;
+  ask?: () => void;
   close: () => void;
 }) {
   const [editing, setEditing] = useState(Boolean(existing?.note));
   const [note, setNote] = useState(existing?.note || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const width = Math.min(editing ? 288 : 258, anchor.viewerWidth - 16);
+  const width = Math.min(editing ? 288 : ask ? 265 : 215, anchor.viewerWidth - 16);
   const height = editing ? 245 : 48;
   const left = Math.max(8, Math.min(anchor.left, anchor.viewerWidth - width - 8));
   const top = Math.max(8, Math.min(
@@ -70,11 +70,10 @@ export function PdfAnnotationControls({ mark, existing, allowSave, anchor, save,
         <div className="flex items-center whitespace-nowrap">
           {!existing && allowSave && <Button size="sm" variant="ghost" disabled={saving} onClick={() => void commit(() => save({ ...mark, note: null }))}><Highlighter />高亮</Button>}
           {allowSave && <Button size="sm" variant="ghost" disabled={saving} onClick={() => setEditing(true)}><MessageSquare />批注</Button>}
-          {existing ? (
+          {existing && (
             <Button size="sm" variant="ghost" aria-label="删除标注" disabled={saving} onClick={() => void commit(() => remove(existing.id))}><Trash2 /></Button>
-          ) : (
-            <Button size="sm" variant="ghost" disabled={saving} onClick={translate}><Languages />翻译</Button>
           )}
+          {ask && <Button size="sm" variant="ghost" disabled={saving} onClick={ask}>追问</Button>}
           <Button size="icon" variant="ghost" className="size-7" aria-label="关闭标注工具" disabled={saving} onClick={close}><X /></Button>
         </div>
       )}

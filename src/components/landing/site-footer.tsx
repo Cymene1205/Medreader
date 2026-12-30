@@ -93,7 +93,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <span className="cite-num">[2]</span> Built with Next.js 16 ·
-                TypeScript · MinerU Cloud · DeepSeek.
+                TypeScript · PDF.js · DeepSeek.
               </li>
             </ul>
           </div>

@@ -1,6 +1,4 @@
-// Inspect a paper's blocks JSON to verify our figure extraction hypothesis:
-// MinerU vlm mode puts figure captions as separate text blocks, not as
-// chart_caption fields on image blocks.
+// Inspect stored text and image blocks, including legacy split captions.
 
 const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();

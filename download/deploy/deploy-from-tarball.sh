@@ -6,12 +6,12 @@
 #
 # Local (your dev machine):
 #   scp /home/z/my-project/download/deploy/medreader.tar.gz \
-#       admin@47.253.133.131:/opt/
+#       admin@medreader.example.com:/opt/
 #   scp /home/z/my-project/download/deploy/deploy-from-tarball.sh \
-#       admin@47.253.133.131:/opt/
+#       admin@medreader.example.com:/opt/
 #
 # Server:
-#   ssh admin@47.253.133.131
+#   ssh admin@medreader.example.com
 #   cd /opt
 #   sudo bash deploy-from-tarball.sh
 #
@@ -32,7 +32,7 @@ set -euo pipefail
 # --- Config -----------------------------------------------------------------
 APP_DIR="${APP_DIR:-/opt/medreader}"
 TARBALL="${TARBALL:-/opt/medreader.tar.gz}"
-SERVER_IP="${SERVER_IP:-47.253.133.131}"
+SERVER_IP="${SERVER_IP:-localhost}"
 PORT="${PORT:-3000}"
 
 # Colors
@@ -129,7 +129,7 @@ elif [[ ! -f .env.production ]]; then
   SECRET="$(openssl rand -base64 32)"
   sed -i "s|NEXTAUTH_SECRET=PLEASE_REPLACE_WITH_RANDOM_32_BYTES|NEXTAUTH_SECRET=${SECRET}|" .env.production
   sed -i "s|NEXTAUTH_URL=http://.*|NEXTAUTH_URL=http://${SERVER_IP}:${PORT}|" .env.production
-  warn "edit .env.production to add DEEPSEEK_API_KEY / MINERU_API_TOKEN if needed"
+  warn "edit .env.production to add DEEPSEEK_API_KEY if needed"
 else
   log ".env.production already exists — leaving it"
 fi

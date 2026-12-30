@@ -123,6 +123,7 @@ type Props = {
   /** New: citations list (passed from parent) */
   citations?: Citation[];
   /** New: callbacks for figure interactions */
+  onAskImage?: (dataUrl: string) => void;
   onPanelChipClick?: (quote: string, pageIndex: number) => void;
   onJumpToPage?: (pageIndex: number) => void;
   /**
@@ -130,7 +131,7 @@ type Props = {
    * argumentSpine pipeline currently is so we can show a progress indicator
    * in the 论证主线 section. Possible values:
    *   - "idle"        : no paper loaded
-   *   - "extracting"  : MinerU figure extraction done, Call A not yet triggered
+   *   - "extracting"  : local figure extraction done, Call A not yet triggered
    *   - "call-a"      : Call A LLM (batch analyse all figures) in flight
    *   - "spine"       : Call A done, argumentSpine generation in flight
    *   - "done"        : Stage 2 complete — figures + spine both ready
@@ -139,17 +140,17 @@ type Props = {
   figuresStatus?: "idle" | "extracting" | "call-a" | "spine" | "done" | "error";
 
   /**
-   * Upload-stage signal from the parent — drives the "MinerU 正在加载"
+   * Upload-stage signal from the parent — drives the "local 正在加载"
    * indicator shown in the left panel BEFORE the LLM analysis starts.
    *   - "idle"      : no paper yet (show the empty placeholder)
    *   - "uploading" : PDF upload in flight
-   *   - "parsing"   : MinerU 解析中（30-90s，最长的等待阶段）
+   *   - "parsing"   : 本地解析中
    *   - "analyzing" : Stage 1 LLM 分析中（此时 outlineLoading 也为 true）
    *   - "done"      : 全部完成
    */
   uploadStage?: "idle" | "uploading" | "parsing" | "analyzing" | "done";
-  /** Human-readable status text from the parent (e.g. "MinerU 解析中（30-90 秒）…"). */
-  mineruStatus?: string;
+  /** Human-readable status text from the parent (e.g. "本地解析中…"). */
+  parseStatusText?: string;
   /** LLM headers from LLMSettingsDialog — attached to retry /api/analyze calls
    *  so the user's UI-configured key is used instead of the server env default. */
   llmHeaders?: Record<string, string>;
@@ -192,15 +193,16 @@ export default function OutlinePanel({
   figures = [],
   citations = [],
   onPanelChipClick,
+  onAskImage,
   onJumpToPage,
   figuresStatus = "idle",
   uploadStage = "idle",
-  mineruStatus = "",
+  parseStatusText = "",
   llmHeaders = {},
 }: Props) {
   const [retrying, setRetrying] = useState<string | null>(null);
   const llmHeadersRef = useRef(llmHeaders);
-  llmHeadersRef.current = llmHeaders;
+  useEffect(() => { llmHeadersRef.current = llmHeaders; }, [llmHeaders]);
 
   // ── Per-section fold state ────────────────────────────────────────────
   // User request: "开始的时候就展开成这样就可以了,不用把所有的内容都展开"
@@ -262,15 +264,9 @@ export default function OutlinePanel({
 
   // ── Header (always rendered) ────────────────────────────────────────────
   // Determine whether we're in the upload + parse + analyze pipeline.
-  // User request: "刚开始现在不是有minerU解析框我很喜欢,可以吧agent分析
-  // 的那个进程也放在那里显示一致一点,进度条拉长一点儿把agent分析也放进去"
-  // → unify the MinerU loading indicator and the Agent analysis indicator
-  //   into a single 4-step progress bar (上传 PDF → MinerU 解析 → 图表提取
-  //   → 智能分析). Show the same component for both phases so the user sees
-  //   one continuous progress flow on the left side.
-  const isMineruLoading =
+  const isParsing =
     !outline && (uploadStage === "uploading" || uploadStage === "parsing");
-  // True while Stage 1 LLM analysis is running (after MinerU finished).
+  // True while Stage 1 LLM analysis is running (after local finished).
   const isAnalyzing =
     loading && !outline && uploadStage === "analyzing";
   // True once Stage 2 (figure extraction + Call A + spine) is in flight
@@ -323,15 +319,15 @@ export default function OutlinePanel({
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
           <div className="p-2">
             {/* Unified loading indicator — shown for the ENTIRE upload →
-                MinerU parse → figure extraction → Agent analysis pipeline.
+                local parse → figure extraction → Agent analysis pipeline.
                 User request: unify so the user sees one continuous progress
                 bar on the left side rather than two different loading UIs. */}
-            {(isMineruLoading || isAnalyzing || isExtractingFigures) && (
+            {(isParsing || isAnalyzing || isExtractingFigures) && (
               <PipelineLoadingIndicator
                 uploadStage={uploadStage}
                 figuresStatus={figuresStatus}
                 figuresCount={figures.length}
-                statusMessage={mineruStatus}
+                statusMessage={parseStatusText}
               />
             )}
 
@@ -494,6 +490,7 @@ export default function OutlinePanel({
                                   paperId={paperId || null}
                                   figures={figures}
                                   citations={citations}
+                                  onAskImage={onAskImage}
                                   onPanelChipClick={onPanelChipClick || (() => {})}
                                   onJumpToPage={onJumpToPage || (() => {})}
                                   llmHeaders={llmHeaders}
@@ -729,13 +726,10 @@ function ArgumentSpineProgress({
 // ── Pipeline loading indicator ────────────────────────────────────────────
 // Unified progress bar covering the ENTIRE pre-outline pipeline:
 //   Step 1: 上传 PDF            (uploadStage: uploading)
-//   Step 2: MinerU 解析          (uploadStage: parsing)
+//   Step 2: 本地解析          (uploadStage: parsing)
 //   Step 3: 图表提取             (figuresStatus: extracting → call-a)
 //   Step 4: 智能分析             (uploadStage: analyzing, or figuresStatus: spine)
 //
-// User request: "刚开始现在不是有minerU解析框我很喜欢,可以吧agent分析的那个
-// 进程也放在那里显示一致一点,进度条拉长一点儿把agent分析也放进去"
-// → one indicator, four steps, longer bar, consistent visuals across phases.
 
 function PipelineLoadingIndicator({
   uploadStage,
@@ -755,25 +749,25 @@ function PipelineLoadingIndicator({
     if (uploadStage === "uploading") {
       return [
         { key: "upload",  label: "上传 PDF",     state: "active" },
-        { key: "parse",   label: "MinerU 解析",  state: "pending" },
+        { key: "parse",   label: "本地解析",  state: "pending" },
         { key: "extract", label: "图表提取",     state: "pending" },
         { key: "analyze", label: "智能分析",     state: "pending" },
       ];
     }
-    // MinerU parsing phase
+    // local parsing phase
     if (uploadStage === "parsing") {
       return [
         { key: "upload",  label: "上传 PDF",     state: "done" },
-        { key: "parse",   label: "MinerU 解析",  state: "active" },
+        { key: "parse",   label: "本地解析",  state: "active" },
         { key: "extract", label: "图表提取",     state: "pending" },
         { key: "analyze", label: "智能分析",     state: "pending" },
       ];
     }
-    // Figure extraction phase (after MinerU done, Call A in flight)
+    // Figure extraction phase (after local done, Call A in flight)
     if (figuresStatus === "extracting" || figuresStatus === "call-a") {
       return [
         { key: "upload",  label: "上传 PDF",     state: "done" },
-        { key: "parse",   label: "MinerU 解析",  state: "done" },
+        { key: "parse",   label: "本地解析",  state: "done" },
         { key: "extract", label: "图表提取",     state: "active" },
         { key: "analyze", label: "智能分析",     state: "pending" },
       ];
@@ -782,14 +776,14 @@ function PipelineLoadingIndicator({
     if (uploadStage === "analyzing" || figuresStatus === "spine") {
       return [
         { key: "upload",  label: "上传 PDF",     state: "done" },
-        { key: "parse",   label: "MinerU 解析",  state: "done" },
+        { key: "parse",   label: "本地解析",  state: "done" },
         { key: "extract", label: "图表提取",     state: figuresCount > 0 ? "done" : "active" },
         { key: "analyze", label: "智能分析",     state: "active" },
       ];
     }
     return [
       { key: "upload",  label: "上传 PDF",     state: "pending" },
-      { key: "parse",   label: "MinerU 解析",  state: "pending" },
+      { key: "parse",   label: "本地解析",  state: "pending" },
       { key: "extract", label: "图表提取",     state: "pending" },
       { key: "analyze", label: "智能分析",     state: "pending" },
     ];
@@ -797,7 +791,7 @@ function PipelineLoadingIndicator({
 
   const headline =
     uploadStage === "uploading" ? "正在上传 PDF…"
-    : uploadStage === "parsing"  ? "MinerU 正在解析 PDF…"
+    : uploadStage === "parsing"  ? "正在本地解析 PDF…"
     : figuresStatus === "extracting" || figuresStatus === "call-a"
       ? "正在提取图表并生成层级化分析…"
       : uploadStage === "analyzing" || figuresStatus === "spine"
@@ -808,9 +802,9 @@ function PipelineLoadingIndicator({
   // the scenes at each step so they don't think the page is frozen.
   const tip =
     uploadStage === "uploading" ? "正在将 PDF 上传至服务器，随后启动结构化解析。"
-    : uploadStage === "parsing" ? "MinerU 正在抽取段落、图表与版式信息，通常需要 30-90 秒，复杂 PDF 可能更久。"
+    : uploadStage === "parsing" ? "正在提取段落、标题和图表。处理时间取决于页数和版面复杂度。"
     : figuresStatus === "extracting" || figuresStatus === "call-a"
-      ? "MinerU 完成解析，正在批量分析所有主图（Call A），用于构建论证主线。"
+      ? "正在结合主图图注和正文引用梳理论证主线。"
       : uploadStage === "analyzing" || figuresStatus === "spine"
         ? "正在生成 4 层结构化分析（问题与背景 · 论证主线 · 创新性 · 局限与机会），约 15-30 秒。"
         : "";
@@ -859,7 +853,7 @@ function PipelineLoadingIndicator({
         ))}
       </div>
 
-      {/* Live status message from parent (e.g. "MinerU 解析中…（已等 60s）") */}
+      {/* Live status message from parent (e.g. "本地解析中…（已等 60s）") */}
       {statusMessage && (
         <div className="text-[10.5px] text-muted-foreground/70 italic leading-relaxed break-words">
           {statusMessage}
@@ -875,10 +869,6 @@ function PipelineLoadingIndicator({
     </div>
   );
 }
-
-// ── Legacy alias kept for any external importers (unused now, but
-// removing it would force a search-and-replace across the codebase). ──
-const MineruLoadingIndicator = PipelineLoadingIndicator;
 
 // ── Subsection chain ──────────────────────────────────────────────────────
 // Multi-level collapsible cards for the 3 standard sections (问题与背景 /

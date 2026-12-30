@@ -1,16 +1,18 @@
+import { parseLocalPdf } from "./pdf-local";
 import { db } from "@/lib/db";
 import { indexPaperKnowledge } from "@/lib/knowledge/indexing";
-import { parseWithMinerU, markdownToPlainText } from "@/lib/mineru";
+import { markdownToPlainText } from "@/lib/paper-structure";
 
 const state = globalThis as typeof globalThis & { medreaderJobs?: Map<string, Promise<void>> };
-const jobs = state.medreaderJobs ??= new Map<string, Promise<void>>();
-export function ensurePaperParsing(paperId: string, filePath: string, batchId?: string): Promise<void> {
+const jobs = (state.medreaderJobs ??= new Map<string, Promise<void>>());
+export function ensurePaperParsing(paperId: string, filePath: string): Promise<void> {
   const existing = jobs.get(paperId);
   if (existing) return existing;
-  const job = db.paper.findUnique({ where: { id: paperId }, select: { parseStatus: true, filePath: true } })
+  const job = db.paper
+    .findUnique({ where: { id: paperId }, select: { parseStatus: true, filePath: true } })
     .then((paper) => {
       if (paper?.parseStatus === "pending" && paper.filePath === filePath) {
-        return parsePdfBackground(paperId, filePath, batchId);
+        return parsePdfBackground(paperId, filePath);
       }
     })
     .finally(() => jobs.delete(paperId));
@@ -18,18 +20,10 @@ export function ensurePaperParsing(paperId: string, filePath: string, batchId?: 
   return job;
 }
 
-async function parsePdfBackground(paperId: string, filePath: string, batchId?: string): Promise<void> {
+async function parsePdfBackground(paperId: string, filePath: string): Promise<void> {
   try {
-    const localMode = process.env.PDF_PARSE_MODE === "local";
-    if (localMode) await db.paper.update({where:{id:paperId},data:{parseMessage:"正在本地提取文字和图表页面"}});
-    const result = localMode
-      ? await (await import("@/lib/pdf-local")).parseLocalPdf(filePath)
-      : await parseWithMinerU(filePath, {
-      batchId,
-      onProgress: async (parseMessage, mineruTaskId) => {
-        await db.paper.update({ where: { id: paperId }, data: { parseMessage, ...(mineruTaskId ? { mineruTaskId } : {}) } });
-      },
-    });
+    await db.paper.update({ where: { id: paperId }, data: { parseMessage: "正在本地提取段落和图表" } });
+    const result = await parseLocalPdf(filePath);
     // Persist the full result before dependent figure/citation extraction.
     // Keep pending until dependent work is finished.
     console.log(`[upload] paper=${paperId} stage=save-result`);
@@ -56,12 +50,13 @@ async function parsePdfBackground(paperId: string, filePath: string, batchId?: s
     // By extracting first and only then flipping parseStatus to "done",
     // the frontend's first figures fetch will see the full list.
     // Extraction is pure-code (no LLM), takes <2s for a typical paper.
-    let figCount = 0;
+    const warnings: string[] = [];
     try {
       const { extractAndStoreFigures } = await import("@/lib/extract-figures");
-      figCount = await extractAndStoreFigures(paperId, localMode ? result.blocks.filter(b=>b.type === "image") : result.blocks, result.imagesDir);
+      const figCount = await extractAndStoreFigures(paperId, result.blocks, result.imagesDir);
       console.log(`[upload] extracted ${figCount} figures for paper ${paperId}`);
     } catch (e) {
+      warnings.push("图表索引未完成");
       console.warn(`[upload] extractAndStoreFigures failed (non-fatal) for ${paperId}:`, e);
     }
     try {
@@ -69,6 +64,7 @@ async function parsePdfBackground(paperId: string, filePath: string, batchId?: s
       const cites = await buildCitationsAndStore(paperId);
       console.log(`[upload] stored ${cites.length} citations for paper ${paperId}`);
     } catch (e) {
+      warnings.push("引用索引未完成");
       console.warn(`[upload] buildCitationsAndStore failed (non-fatal) for ${paperId}:`, e);
     }
 
@@ -78,49 +74,16 @@ async function parsePdfBackground(paperId: string, filePath: string, batchId?: s
       where: { id: paperId },
       data: {
         parseStatus: "done",
-        parseMessage: localMode ? "本地快速解析完成；图片为图表所在原文页面" : "解析结果已保存",
-        markdown: result.markdown,
-        blocksJson: JSON.stringify(result.blocks),
-        imagesDir: result.imagesDir,
-        pageCount: result.pageCount,
-        // Also store a plain-text version (for chat context redundancy)
-        parsedText: markdownToPlainText(result.markdown),
+        parseMessage: warnings.length ? [result.message, ...warnings, "请核对原文"].join("，") : result.message,
       },
     });
   } catch (e) {
-    console.error(`[upload] MinerU parse failed for ${paperId}:`, e);
-    // Fallback: try pdfjs-dist
-    try {
-      const { parseLocalPdf } = await import("@/lib/pdf-local");
-      const result = await parseLocalPdf(filePath);
-      await db.paper.update({where:{id:paperId},data:{
-        parsedText: markdownToPlainText(result.markdown), markdown:result.markdown,
-        blocksJson:JSON.stringify(result.blocks),imagesDir:result.imagesDir,pageCount:result.pageCount,
-        parseMessage:"MinerU 尚未返回；已使用本地解析，图片为图表所在原文页面",
-      }});
-      const {extractAndStoreFigures}=await import("@/lib/extract-figures");
-      // Local figures have explicit captions; body references are not captions.
-      await extractAndStoreFigures(paperId,result.blocks.filter(b=>b.type==='image'),result.imagesDir);
-      // Build citations after local text and figure records are available.
-      try {
-        const { buildCitationsAndStore } = await import("@/lib/align-citations");
-        const cites = await buildCitationsAndStore(paperId);
-        console.log(`[upload] (fallback) stored ${cites.length} citations for paper ${paperId}`);
-      } catch (e2) {
-        console.warn(`[upload] (fallback) buildCitationsAndStore failed for ${paperId}:`, e2);
-      }
-      await db.paper.update({where:{id:paperId},data:{parseStatus:"done"}});
-    } catch (e2) {
-      console.error(`[upload] pdfjs fallback also failed for ${paperId}:`, e2);
-      try {
-        await db.paper.update({
-          where: { id: paperId },
-          data: { parseStatus: "error", parseMessage: "云端解析和本地文字提取均失败" },
-        });
-      } catch {
-        // ignore DB errors during error-state update
-      }
-    }
+    console.warn("[upload] Local parsing failed", paperId, e);
+    await db.paper.update({
+      where: { id: paperId },
+      data: { parseStatus: "error", parseMessage: "解析未完成，可继续查看 PDF 原文或重新导入。" },
+    });
+    return;
   }
   await indexPaperKnowledge(paperId, true).catch((error) => {
     console.warn(`[knowledge] failed to index ${paperId}:`, error);

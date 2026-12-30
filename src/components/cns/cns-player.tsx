@@ -102,15 +102,20 @@ export function CnsPlayer({
   const followingChapter = chapterProgress.slice(chapterProgress.findIndex((item) => item.id === chapterId) + 1)
     .find((item) => !item.finished) ?? nextChapter;
 
-  useEffect(() => {
+  const questionKey = `${mode}/${current?.id ?? ""}`;
+  const [previousQuestion, setPreviousQuestion] = useState<string | null>(null);
+  if (questionKey !== previousQuestion) {
+    setPreviousQuestion(questionKey);
     setChoice(null);
     setText(current ? states[current.id]?.draftText ?? "" : "");
     setSlots([]);
     setFeedback(null);
     setError(null);
+  }
+
+  useEffect(() => {
     questionStart.current = Date.now();
     questionHeading.current?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, mode]);
 
   useEffect(() => {

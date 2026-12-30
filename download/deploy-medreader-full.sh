@@ -38,7 +38,6 @@ BRANCH="main"
 
 # API keys (写入 .env.production)
 DEEPSEEK_KEY="${DEEPSEEK_API_KEY:-}"
-MINERU_TOKEN="${MINERU_API_TOKEN:-}"
 ZHIPU_KEY="${VISION_API_KEY:-}"
 
 # 如果是 private 仓库，把下面这行取消注释并填入你的 GitHub PAT
@@ -107,7 +106,6 @@ cmd_init() {
   fi
 
   ensure_var "DEEPSEEK_API_KEY" "$DEEPSEEK_KEY" .env.production
-  ensure_var "MINERU_API_TOKEN" "$MINERU_TOKEN" .env.production
   ensure_var "VISION_BASE_URL"  "https://open.bigmodel.cn/api/paas/v4" .env.production
   ensure_var "VISION_API_KEY"   "$ZHIPU_KEY" .env.production
   ensure_var "VISION_MODEL"     "glm-4v-flash" .env.production
@@ -154,7 +152,6 @@ cmd_update() {
     exit 1
   fi
   ensure_var "DEEPSEEK_API_KEY" "$DEEPSEEK_KEY" .env.production
-  ensure_var "MINERU_API_TOKEN" "$MINERU_TOKEN" .env.production
   ensure_var "VISION_BASE_URL"  "https://open.bigmodel.cn/api/paas/v4" .env.production
   ensure_var "VISION_API_KEY"   "$ZHIPU_KEY" .env.production
   ensure_var "VISION_MODEL"     "glm-4v-flash" .env.production

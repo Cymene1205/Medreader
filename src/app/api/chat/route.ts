@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
     const source = typeof markdown === "string" && markdown.trim()
       ? markdown : typeof context === "string" ? context : "";
     const currentPaperId = typeof paperId === "string" && paperId ? paperId : null;
-    const selectedText = typeof selection === "string" ? selection.slice(0, 1800) : "";
+    const selectedText = typeof selection === "string" ? selection.slice(0, 8000) : "";
     const previousQuestion = history.filter((m) => m.role === "user").at(-1)?.content;
     const refersBack = /^(?:那|所以|那么|这|它|上述|继续|再说|what about|and\b|how about)/i.test(question.trim());
     const query = [question, selectedText, refersBack ? previousQuestion?.slice(0, 300) : ""].filter(Boolean).join("\n");

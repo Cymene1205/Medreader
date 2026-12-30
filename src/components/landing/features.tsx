@@ -25,11 +25,11 @@ const PANELS = [
   {
     id: "02",
     icon: FileSearch,
-    title: "智能解析",
-    en: "Structured Markdown",
+    title: "段落对照",
+    en: "Parallel Reading",
     desc:
-      "MinerU Cloud 将 PDF 转换为结构化 Markdown：标题、段落、公式、表格、图片分块呈现。每一块都可点击、可复制、可作为提问上下文。",
-    points: ["MinerU Cloud API", "图文公式分块", "段落级定位"],
+      "按栏提取段落并与 PDF 原文双向定位，支持按段、按页或全文翻译。",
+    points: ["PDF.js", "图文分块", "段落级定位"],
     span: "lg:col-span-5",
     accent: "moss",
   },
@@ -199,7 +199,7 @@ export function Features() {
                 },
                 {
                   from: "思维导图节点",
-                  to: "智能解析",
+                  to: "段落对照",
                   desc: "导图节点点击后，中间解析面板跳转到对应章节。",
                 },
               ].map((s, i) => (

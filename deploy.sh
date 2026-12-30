@@ -28,7 +28,7 @@ set -euo pipefail
 APP_DIR="${APP_DIR:-/opt/medreader}"
 REPO_URL="${REPO_URL:-https://github.com/Cymene1205/Medreader.git}"
 BRANCH="${BRANCH:-main}"
-SERVER_IP="${SERVER_IP:-47.253.133.131}"
+SERVER_IP="${SERVER_IP:-localhost}"
 PORT="${PORT:-3000}"
 
 # Colors
@@ -88,7 +88,7 @@ if [[ ! -f .env.production ]]; then
   SECRET="$(openssl rand -base64 32)"
   sed -i "s|NEXTAUTH_SECRET=PLEASE_REPLACE_WITH_RANDOM_32_BYTES|NEXTAUTH_SECRET=${SECRET}|" .env.production
   sed -i "s|NEXTAUTH_URL=http://.*|NEXTAUTH_URL=http://${SERVER_IP}:${PORT}|" .env.production
-  warn "edit .env.production to add DEEPSEEK_API_KEY / MINERU_API_TOKEN if needed"
+  warn "edit .env.production to add DEEPSEEK_API_KEY if needed"
   warn "  vi ${APP_DIR}/.env.production"
 else
   log ".env.production already exists — leaving it"

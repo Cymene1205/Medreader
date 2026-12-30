@@ -15,7 +15,7 @@ import { NextRequest, NextResponse } from "next/server";
  * Routes that REQUIRE LOGIN (gated by this middleware):
  *   - `/app/*`         workspace
  *   - `/admin/*`       admin (still does its own role check in handler)
- *   - `/api/upload`    PDF upload (login required — quota keyed off userId)
+ *   - `/api/upload`    PDF upload (login required)
  *   - `/api/analyze`   structured analysis (writes Paper state, needs owner)
  *   - `/api/figures`, `/api/figure-detail`, `/api/figure-image/*`
  *   - `/api/paper-images`, `/api/paper/*`, `/api/followups`

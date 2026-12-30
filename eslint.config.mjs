@@ -44,7 +44,16 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "no-useless-escape": "off",
   },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills"]
+  // These files are copied verbatim from the installed PDF.js distribution.
+  ignores: ["public/pdf.worker.js", "public/pdfjs/**", "node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills"]
+}, {
+  // Node executes these maintenance scripts as CommonJS.
+  files: ["scripts/*.js", "scripts/*.cjs"],
+  rules: { "@typescript-eslint/no-require-imports": "off" },
+}, {
+  // ES5 iterator helpers close over the original iterator as their receiver.
+  files: ["public/polyfills.js", "src/lib/polyfills.ts"],
+  rules: { "@typescript-eslint/no-this-alias": ["error", { allowedNames: ["self", "it"] }] },
 }];
 
 export default eslintConfig;

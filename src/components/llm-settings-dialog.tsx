@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -197,10 +197,7 @@ function saveVisionSettings(s: VisionSettings) {
  * settings to outgoing fetch requests as X-LLM-* headers.
  */
 export function useLLMHeaders() {
-  const [headers, setHeaders] = useState<Record<string, string>>({});
-  useEffect(() => {
-    setHeaders(buildLLMHeaders());
-  }, []);
+  const [headers] = useState(buildLLMHeaders);
   return headers;
 }
 
@@ -225,10 +222,7 @@ export function refreshLLMHeaders(): Record<string, string> {
  * user's vision settings to outgoing fetch requests as X-Vision-* headers.
  */
 export function useVisionHeaders() {
-  const [headers, setHeaders] = useState<Record<string, string>>({});
-  useEffect(() => {
-    setHeaders(buildVisionHeaders());
-  }, []);
+  const [headers] = useState(buildVisionHeaders);
   return headers;
 }
 
@@ -269,31 +263,24 @@ type Props = {
 };
 
 export default function LLMSettingsDialog({ open, onOpenChange, onSaved }: Props) {
+  return open ? <SettingsEditor open={open} onOpenChange={onOpenChange} onSaved={onSaved} /> : null;
+}
+
+// Reopen from saved settings and never carry an unsaved key into the next session.
+function SettingsEditor({ open, onOpenChange, onSaved }: Props) {
   const [tab, setTab] = useState<"llm" | "vision">("llm");
 
-  const [draft, setDraft] = useState<LLMSettings>(loadSettings());
+  const [draft, setDraft] = useState<LLMSettings>(loadSettings);
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<"ok" | "fail" | null>(null);
   const [testMsg, setTestMsg] = useState<string>("");
 
-  const [vDraft, setVDraft] = useState<VisionSettings>(loadVisionSettings());
+  const [vDraft, setVDraft] = useState<VisionSettings>(loadVisionSettings);
   const [vShowKey, setVShowKey] = useState(false);
   const [vTesting, setVTesting] = useState(false);
   const [vTestResult, setVTestResult] = useState<"ok" | "fail" | null>(null);
   const [vTestMsg, setVTestMsg] = useState<string>("");
-
-  // Refresh drafts whenever dialog opens
-  useEffect(() => {
-    if (open) {
-      setDraft(loadSettings());
-      setVDraft(loadVisionSettings());
-      setTestResult(null);
-      setTestMsg("");
-      setVTestResult(null);
-      setVTestMsg("");
-    }
-  }, [open]);
 
   const onProviderChange = (p: LLMSettings["provider"]) => {
     const preset = PROVIDER_PRESETS[p];

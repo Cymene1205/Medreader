@@ -118,6 +118,7 @@ type Props = {
   figures: Figure[];
   citations: Citation[];
   onPanelChipClick: (quote: string, pageIndex: number) => void;
+  onAskImage?: (url: string) => void;
   onJumpToPage: (pageIndex: number) => void;
   /** LLM headers from LLMSettingsDialog — attached to /api/figure-detail calls
    *  so the user's UI-configured key is used instead of the server env default. */
@@ -130,6 +131,7 @@ export default function FigureChain({
   citations,
   onPanelChipClick,
   onJumpToPage,
+  onAskImage,
   llmHeaders = {},
 }: Props) {
   const [expandedLabel, setExpandedLabel] = useState<string | null>(null);
@@ -137,10 +139,28 @@ export default function FigureChain({
   const [detailCache, setDetailCache] = useState<Record<string, FigureDetail | null>>({});
   const [loadingLabel, setLoadingLabel] = useState<string | null>(null);
   const [errorLabel, setErrorLabel] = useState<string | null>(null);
+  const previewRef = useRef<HTMLImageElement>(null);
+  const [imageReady, setImageReady] = useState(false);
+  function askAboutImage() {
+    const image = previewRef.current;
+    if (!onAskImage || !image?.naturalWidth) return;
+    const scale = Math.min(1, 2048 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(image.naturalWidth * scale);
+    canvas.height = Math.round(image.naturalHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    onAskImage(canvas.toDataURL("image/png"));
+    setCaptionDialogFigure(null);
+  }
+
   const [captionDialogFigure, setCaptionDialogFigure] = useState<Figure | null>(null);
   const fetchedRef = useRef<Set<string>>(new Set());
   const llmHeadersRef = useRef(llmHeaders);
-  llmHeadersRef.current = llmHeaders;
+  useEffect(() => {
+    llmHeadersRef.current = llmHeaders;
+  }, [llmHeaders]);
 
   // Sort figures by FIGURE NUMBER (Figure 1 → 2 → 3 ...).
   // We used to sort by chainIndex (LLM-assigned argument-chain order), but
@@ -156,7 +176,7 @@ export default function FigureChain({
 
   // Auto-fetch detail when a card is expanded (if detailStatus is none/error)
   const fetchDetail = useCallback(
-    async (figure: Figure) => {
+    async function requestDetail(figure: Figure) {
       if (!paperId) return;
       if (figure.detailStatus === "done" && figure.detailJson) {
         try {
@@ -181,7 +201,7 @@ export default function FigureChain({
         });
         if (res.status === 409) {
           // Another call in-flight — poll for completion
-          setTimeout(() => fetchDetail(figure), 2000);
+          setTimeout(() => requestDetail(figure), 2000);
           return;
         }
         const data = await res.json();
@@ -344,6 +364,25 @@ export default function FigureChain({
                 {/* Expanded content */}
                 {isExpanded && (
                   <div className="px-2.5 pb-2.5 pt-0 space-y-2.5 border-t border-border/40 mt-1">
+                    {/* Buttons */}
+                    <div className="flex flex-wrap gap-1.5 pt-2">
+                      <Button
+                        size="sm"
+                        className="h-7 text-[10px] flex-1"
+                        onClick={() => onJumpToPage(fig.pageIndex)}
+                      >
+                        跳到原图 p.{fig.pageIndex}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-[10px] flex-1"
+                        onClick={() => { setImageReady(false); setCaptionDialogFigure(fig); }}
+                      >
+                        <ImageIcon className="h-3 w-3 mr-1" />
+                        查看图注
+                      </Button>
+                    </div>
                     {isLoading && (
                       <div className="flex items-center justify-center py-6 text-muted-foreground gap-1.5">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -500,25 +539,6 @@ export default function FigureChain({
                           </div>
                         </div>
 
-                        {/* Buttons */}
-                        <div className="flex gap-1.5 pt-0.5">
-                          <Button
-                            size="sm"
-                            className="h-7 text-[10px] flex-1"
-                            onClick={() => onJumpToPage(fig.pageIndex)}
-                          >
-                            跳到原图 p.{fig.pageIndex}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-[10px] flex-1"
-                            onClick={() => setCaptionDialogFigure(fig)}
-                          >
-                            <ImageIcon className="h-3 w-3 mr-1" />
-                            查看图注
-                          </Button>
-                        </div>
                       </>
                     )}
                   </div>
@@ -534,10 +554,10 @@ export default function FigureChain({
         open={!!captionDialogFigure}
         onOpenChange={(o) => !o && setCaptionDialogFigure(null)}
       >
-        <DialogContent className="w-[90%] max-w-[1100px] max-h-[90vh] flex flex-col p-0 gap-0">
+        <DialogContent className="w-[94vw] sm:max-w-[1100px] max-h-[90vh] flex flex-col p-0 gap-0">
           {captionDialogFigure && (
             <>
-              <DialogHeader className="px-4 py-3 border-b flex-shrink-0">
+              <DialogHeader className="flex-row items-center justify-between pl-5 pr-12 py-3 border-b flex-shrink-0">
                 <DialogTitle className="text-base">
                   {captionDialogFigure.label}
                   {captionDialogFigure.isLinchpin && (
@@ -546,12 +566,16 @@ export default function FigureChain({
                     </span>
                   )}
                 </DialogTitle>
+                {onAskImage && captionDialogFigure.imagePath && (
+                  <Button size="sm" disabled={!imageReady} onClick={askAboutImage}>问这张图</Button>
+                )}
               </DialogHeader>
               <div className="flex-1 overflow-y-auto scrollbar-thin">
                 {captionDialogFigure.imagePath && (
                   <div className="bg-muted/30 p-4 flex items-center justify-center">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
+                      ref={previewRef}
+                      onLoad={() => setImageReady(true)}
                       src={`/api/figure-image/${captionDialogFigure.id}`}
                       alt={captionDialogFigure.label}
                       className="max-w-full max-h-[70vh] object-contain rounded shadow-sm"
@@ -559,7 +583,7 @@ export default function FigureChain({
                   </div>
                 )}
                 <div className="px-4 py-3 text-[12px] leading-relaxed text-foreground/85 prose-inline-sm">
-                  {/* Caption may contain <sup>/<sub>/<i> HTML tags from MinerU.
+                  {/* Caption may contain <sup>/<sub>/<i> HTML tags from PDF.
                       Use ReactMarkdown + rehypeRaw to render them properly.
                       Also handles **bold** and *italic* markdown. */}
                   <ReactMarkdown

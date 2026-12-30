@@ -1,4 +1,4 @@
-import type { MinerUBlock } from "@/lib/mineru";
+import type { PaperBlock } from "@/lib/paper-structure";
 import { dictionary, type KnowledgePart } from "./sources";
 
 const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
@@ -94,7 +94,7 @@ function excerpt(value: unknown) {
     .join("\n");
 }
 
-function blockText(block: MinerUBlock) {
+function blockText(block: PaperBlock) {
   if (block.type === "table") {
     const cells = excerpt(block.table_body).replace(/<\/tr>/gi, "\n").replace(/<\/t[dh]>/gi, " | ").replace(/<[^>]*>/g, "");
     return [excerpt(block.table_caption), cells, excerpt(block.table_footnote)].filter(Boolean).join("\n");
@@ -130,7 +130,7 @@ export function markdownParts(markdown: string, hasPageHeadings = false): Knowle
 }
 
 export function paperParts(markdown: string | null, blocksJson: string | null, parsedText: string | null): KnowledgePart[] {
-  let blocks: MinerUBlock[] = [];
+  let blocks: PaperBlock[] = [];
   try {
     const value: unknown = blocksJson ? JSON.parse(blocksJson) : null;
     if (Array.isArray(value)) blocks = value.filter((block) => block && typeof block === "object");

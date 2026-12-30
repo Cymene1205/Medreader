@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   await fileInput.setInputFiles('/home/z/my-project/download/sample-paper.pdf');
 
   console.log('Waiting 50 seconds for everything to load...');
-  await page.waitForTimeout(50000); // 50s should be enough for MinerU + analyze
+  await page.waitForTimeout(50000); // 50s should be enough for local parsing + analyze
   
   // Take final state screenshot
   await page.screenshot({ path: '/home/z/my-project/download/v4-final-loaded.png' });

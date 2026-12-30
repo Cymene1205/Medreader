@@ -147,8 +147,7 @@ export function Dimensions() {
               </span>
             </div>
             <p className="font-serif-cn text-[15px] leading-relaxed text-[var(--ink-soft)]">
-              分析过程基于 MinerU 解析后的结构化正文，而非原始 PDF 文本层。
-              标题层级、表格、公式、图表说明均被作为上下文传入，避免幻觉与断章取义。
+              生成分析时，模型会结合本地解析的正文、章节和可用的图注。建议在原文中核对复杂图表与公式。
             </p>
           </div>
         </div>

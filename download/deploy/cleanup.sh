@@ -2,9 +2,9 @@
 # =============================================================================
 # MedReader Agent — Server Disk Cleanup Script
 # =============================================================================
-# Run on the server (47.253.133.131) as root or sudo user BEFORE deploying.
+# Run on the server (medreader.example.com) as root or sudo user BEFORE deploying.
 #
-#   ssh admin@47.253.133.131
+#   ssh admin@medreader.example.com
 #   curl -fsSL <your-url>/cleanup.sh | sudo bash
 #   — or, after scp —
 #   sudo bash cleanup.sh

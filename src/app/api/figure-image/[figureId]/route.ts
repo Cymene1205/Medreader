@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 // Uploads root — must match `UPLOADS_DIR` env var. Resolved to an
 // absolute path so `relative()` checks below are reliable.
-const ALLOWED_ROOT = resolve(process.env.UPLOADS_DIR || "/home/z/my-project/uploads");
+const ALLOWED_ROOT = resolve(/* turbopackIgnore: true */ process.env.UPLOADS_DIR || "/home/z/my-project/uploads");
 
 /**
  * GET /api/figure-image/[figureId]
@@ -49,7 +49,7 @@ export async function GET(
     // by sibling directories like `/home/z/my-project/uploads-evil/foo.jpg`.
     // `path.relative` is the correct primitive — see paper-images route
     // for detailed comments on why.
-    const resolved = resolve(figure.imagePath);
+    const resolved = resolve(/* turbopackIgnore: true */ figure.imagePath);
     const rel = relative(ALLOWED_ROOT, resolved);
     if (rel.startsWith("..") || isAbsolute(rel)) {
       console.error(

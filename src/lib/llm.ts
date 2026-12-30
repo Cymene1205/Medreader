@@ -244,7 +244,7 @@ const ENV_DEFAULTS: Record<LLMProvider, { baseUrl: string; apiKey: string; model
  * Resolve an LLMConfig from incoming request headers (Next.js Request).
  * Falls back to env defaults if a header is missing.
  */
-export function resolveLLMConfig(req: Request): LLMConfig {
+export function resolveLLMConfig(req: Request, cacheOnly = false): LLMConfig {
   const headers = req.headers;
   const providerRaw = (headers.get("x-llm-provider") || "deepseek").toLowerCase();
   const provider = (["deepseek","openai","zhipu","moonshot","anthropic","custom"].includes(providerRaw)
@@ -257,7 +257,7 @@ export function resolveLLMConfig(req: Request): LLMConfig {
   const apiKey = (headers.get("x-llm-api-key") || env.apiKey).trim();
   const model = (headers.get("x-llm-model") || env.model).trim();
 
-  if (!apiKey) {
+  if (!apiKey && !cacheOnly) {
     throw new Error(
       `LLM API key 未配置。请在右上角"模型设置"中填写 ${provider} 的 API Key，或在服务端 .env 中设置对应变量。`
     );
@@ -271,7 +271,7 @@ export function resolveLLMConfig(req: Request): LLMConfig {
 
 /**
  * Get the server-default LLMConfig (no per-request override). Used by background
- * tasks like MinerU parse where there's no incoming HTTP request.
+ * background tasks where there's no incoming HTTP request.
  */
 export function getDefaultLLMConfig(): LLMConfig {
   return { provider: "deepseek", ...ENV_DEFAULTS.deepseek };

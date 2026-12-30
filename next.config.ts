@@ -6,9 +6,6 @@ const nextConfig: NextConfig = {
     "*": ["./uploads/**/*", "./data/**/*", "./.env*", "./.git/**/*", "./output/**/*", "./.playwright-cli/**/*"],
   },
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   reactStrictMode: false,
   // 允许预览平台的 cross-origin 域名加载 _next 资源
   // 否则 Next.js 16 在 dev 模式下会拒绝来自 preview-*.space-z.ai 的请求

@@ -25,6 +25,7 @@ model User {
   events       UsageEvent[]
   papers       Paper[]
   pdfAnnotations PdfAnnotation[]
+  sentenceTranslations SentenceTranslation[]
   pdfIdentities PaperPdfIdentity[]
   readingProgress ReadingProgress[]
   knowledgeDocuments KnowledgeDocument[]
@@ -72,22 +73,24 @@ model Paper {
   filePath    String
   parseStatus String   @default("pending") // pending | done | error
   parsedText  String?  // Plain-text fallback (pdfjs)
-  markdown    String?  // MinerU full.md content (knowledge base)
-  blocksJson  String?  // JSON-stringified MinerU content_list.json (block-level: page_idx/bbox/text_level)
+  markdown    String?  // Paper text and image links for the knowledge base
+  blocksJson  String?  // Blocks with page_idx, bbox and heading levels
   imagesDir   String?  // local dir for extracted images
   parseMessage String?
-  mineruTaskId  String? // MinerU batch_id or task_id
+  // Keep the nullable column in existing libraries during db push. Never exposed by Prisma Client.
+  legacyParseTask String? @map("mineruTaskId") @ignore
   pageCount   Int?
   createdAt   DateTime @default(now())
   chatLogs    ChatLog[]
   figures     Figure[]
   pdfAnnotations PdfAnnotation[]
+  sentenceTranslations SentenceTranslation[]
   pdfIdentity PaperPdfIdentity?
   readingProgress ReadingProgress[]
   knowledgeDocument KnowledgeDocument?
 
   // Citation alignment JSON — array of { figureLabel, panels[], sentence, pageIndex, isSupp }
-  // Built by src/lib/align-citations.ts after MinerU parse completes.
+  // Built after PDF parsing.
   citationsJson String?
 
   // Unified 4-layer analysis JSON (questionBackground / argumentSpine / novelty / limitsOpportunities)
@@ -177,7 +180,7 @@ model ReadingProgress {
 }
 
 // Figure — one row per main figure extracted from a paper.
-// Built by src/lib/extract-figures.ts after MinerU parse, then enriched by
+// Built by src/lib/extract-figures.ts after parsing, then enriched by
 // /api/figures (Call A: batch LLM analysis → question/method/role/isLinchpin/chainIndex)
 // and /api/figure-detail (Call B: on-demand deep panel-by-panel analysis → detailJson).
 //
@@ -188,7 +191,7 @@ model Figure {
   paperId      String
   paper        Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
   label        String              // e.g. "Figure 2", "Fig. 3" (normalised to "Figure N")
-  caption      String              // full caption text from MinerU chart_caption
+  caption      String              // full caption text from the corresponding block
   imagePath    String?             // absolute path to extracted image file under uploads/<base>_images/
   pageIndex    Int      @default(0) // 0-indexed page where the figure appears
   order        Int                 // document order — index in the blocks array when extracted
@@ -241,17 +244,17 @@ model UsageEvent {
   id        String   @id @default(cuid())
   userId    String?
   user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  action    String // login | upload_pdf | analyze | chat | translate | vision | followups | mineru_parse
+  action    String // login | upload_pdf | analyze | chat | translate | vision | followups
   meta      String?
   createdAt DateTime @default(now())
 }
 
 // Daily quota tracking — one row per (user, day, action).
-// We cap per-user-per-day uploads (mineru quota) AND chat/translate calls.
+// Per-user daily model usage.
 model DailyQuota {
   id        String   @id @default(cuid())
   userId    String?  // null = anonymous (identified by ip+ua hash stored in meta)
-  action    String   // "mineru_parse" | "chat" | "translate" | "vision"
+  action    String   // "chat" | "translate" | "vision"
   day       String   // YYYY-MM-DD (UTC+8)
   count     Int      @default(0)
   meta      String?  // ip hash / extra info
@@ -349,4 +352,14 @@ model CnsQuestionEvent {
 
   @@index([caseId, qId])
   @@index([attemptId])
+}
+
+// Cache keys include the user, paper, prompt, endpoint, model and source text.
+model SentenceTranslation {
+  key     String @id
+  userId  String
+  paperId String
+  zh      String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paper   Paper  @relation(fields: [paperId], references: [id], onDelete: Cascade)
 }

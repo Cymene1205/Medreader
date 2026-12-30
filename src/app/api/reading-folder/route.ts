@@ -6,8 +6,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { currentUser } from "@/lib/current-user";
 import { db } from "@/lib/db";
 import { chooseReadingFolder, nativeLibraryAvailable, readingFolderEnabled, resolveReadingFolder, trashReadingFile } from "@/lib/reading-folder-local";
-import { digestPdfFile, pdfDigest } from "@/lib/pdf-digest";
-import { MAX_UPLOAD_BYTES } from "@/lib/pdf-upload";
+import { digestPdfFile, pdfDigest, storedPdfMatches } from "@/lib/pdf-digest";
+import { hasPdfHeader, INVALID_PDF_MESSAGE, MAX_UPLOAD_BYTES } from "@/lib/pdf-upload";
 
 export const runtime = "nodejs";
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -123,11 +123,15 @@ export async function GET(req: NextRequest) {
       if (offset !== info.size || fileVersion(await file.stat()) !== fileVersion(info)) {
         return errorResponse("PDF 正在更新，请稍后重新选择", 409);
       }
+      if (!hasPdfHeader(bytes)) return errorResponse(INVALID_PDF_MESSAGE, 400);
+      const digest = pdfDigest(bytes);
       const match = await db.paperPdfIdentity.findUnique({
-        where: { userId_pdfDigest: { userId: user.id, pdfDigest: pdfDigest(bytes) } },
-        select: { paperId: true, paper: { select: { parseStatus: true } } },
+        where: { userId_pdfDigest: { userId: user.id, pdfDigest: digest } },
+        select: { paperId: true, paper: { select: { parseStatus: true, filePath: true } } },
       });
-      if (match && match.paper.parseStatus !== "error") {
+      // If the managed copy is gone, pass the original through the normal upload repair path.
+      if (match && match.paper.parseStatus !== "error" &&
+          await storedPdfMatches(match.paper.filePath, bytes.length, digest)) {
         return NextResponse.json({ paperId: match.paperId }, { headers: privateHeaders });
       }
       return new NextResponse(bytes, {
@@ -163,7 +167,7 @@ export async function POST(req: NextRequest) {
   const file = form?.get("file");
   if (!(file instanceof File) || !isPdfName(file.name)) return errorResponse("请选择 PDF 文件", 400);
   if (file.size > MAX_UPLOAD_BYTES) return errorResponse("单个 PDF 文件上限为 50 MB", 413);
-  if (!(await file.slice(0, 1024).text()).includes("%PDF-")) return errorResponse("无法识别为 PDF 文件", 400);
+  if (!hasPdfHeader(new Uint8Array(await file.slice(0, 1024).arrayBuffer()))) return errorResponse(INVALID_PDF_MESSAGE, 400);
 
   const temporary = join(directory, `.medreader-${randomUUID()}.tmp`);
   const destination = join(directory, file.name);

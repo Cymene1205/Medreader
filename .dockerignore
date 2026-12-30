@@ -54,7 +54,7 @@ data
 output
 .playwright-cli
 local-demo-guide.md
-*.before-mineru-fix-*
+*.before-*-fix-*
 .env*
 
 # Pasted documents and legacy bundles may contain historic credentials.

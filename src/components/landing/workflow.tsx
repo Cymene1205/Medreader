@@ -15,11 +15,11 @@ const STEPS = [
   {
     n: "II",
     icon: Cpu,
-    title: "MinerU 解析",
+    title: "本地解析",
     en: "Parse",
     desc:
-      "调用 MinerU Cloud API 将 PDF 转换为结构化 Markdown：识别标题层级、公式、表格、图片、参考文献。",
-    detail: ["MinerU Cloud API", "Markdown + blocks JSON", "图片单独存盘"],
+      "在运行 MedReader 的设备上提取段落、标题和图注，按版面裁出插图。",
+    detail: ["PDF.js", "段落与页码", "本地图表"],
   },
   {
     n: "III",
@@ -37,7 +37,7 @@ const STEPS = [
     en: "Converse",
     desc:
       "用户在五面板工作区中阅读：选段提问、跳转章节、查看导图、回看原文。所有交互双向联动。",
-    detail: ["选段 → Agent", "框架 → 原文", "导图 → 解析"],
+    detail: ["选段 → Agent", "框架 → 原文", "导图 → 原文"],
   },
 ];
 
@@ -59,8 +59,7 @@ export function Workflow() {
               从 PDF 到可对话知识，只需四步
             </h2>
             <p className="font-serif-cn text-[var(--ink-soft)] text-lg leading-relaxed max-w-3xl">
-              上传后约 30–90 秒内完成解析与结构化分析。之后所有阅读、提问、导航均在本地浏览器内进行，
-              响应即时。
+              导入后即可读原文，结构化解析在后台完成。需要进一步解读时，可主动生成分析或向 Agent 提问。
             </p>
           </div>
         </div>
@@ -115,7 +114,7 @@ export function Workflow() {
         {/* 时长说明 */}
         <div className="mt-16 border-t border-b border-[var(--rule)] py-6 grid grid-cols-2 md:grid-cols-4 gap-6">
           {[
-            { num: "30s", label: "平均解析时长", sub: "Avg. parsing" },
+            { num: "PDF.js", label: "本地解析", sub: "Local parsing" },
             { num: "150", label: "标题识别上限", sub: "Headings cap" },
             { num: "8K", label: "上下文字符", sub: "Context chars" },
             { num: "4", label: "核心分析维度", sub: "Dimensions" },

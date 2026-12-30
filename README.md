@@ -4,16 +4,34 @@
 >
 > *Turning dense medical PDFs into a navigable, conversational, and critique-ready knowledge base.*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-burgundy.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-burgundy.svg)](#许可证)
 [![Made with Next.js 16](https://img.shields.io/badge/Next.js-16-black.svg)](https://nextjs.org/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
-[![Status: Healthy](https://img.shields.io/badge/Status-Healthy-success.svg)](#deployment)
 
-**仓库**：[github.com/Cymene1205/Medreader](https://github.com/Cymene1205/Medreader) · **版本**：v0.3.4 · **协议**：MIT
+**v0.4.0 · [快速开始](docs/QUICKSTART.zh-CN.md) · [本地升级](LOCAL_DEPLOY.md#已有部署升级) · [Docker 部署](DEPLOY.md) · [版本记录](CHANGELOG.md)**
 
-**第一次安装？** 看 [macOS / Windows 快速开始](docs/QUICKSTART.zh-CN.md)：从下载、注册到配置 API，约 10 分钟；也可以直接让 AI Agent 按文档里的提示词帮你装。
+## 先打开一篇论文
 
-macOS 或 Windows 10/11 上克隆仓库后运行 `npm run setup:local`，安装脚本会创建桌面文献目录和启动快捷方式（Windows 为 `.lnk`）。详见 [本地安装](LOCAL_DEPLOY.md#macos-本地运行)。
+macOS 或 Windows 10/11 需要 Git 和 Node.js 22.13 及以上版本。macOS 还需命令行开发工具。首次安装需要联网。
+
+```sh
+git clone https://github.com/Cymene1205/Medreader.git
+cd Medreader
+npm run setup:local
+```
+
+启动后访问 [本机阅读器](http://localhost:3000/login)，注册并登录，选择「导入 PDF」。已有安装请先备份，按[升级步骤](docs/QUICKSTART.zh-CN.md#8-升级到新版本)同步数据库、依赖和静态资源。
+
+| 想做什么 | 在哪里操作 | 需要模型吗 |
+| --- | --- | --- |
+| 看原文、定位图表、选字批注 | 中间「原文 PDF」和右侧「标注」 | 不需要 |
+| 对照翻译 | 点击 PDF 正文，右侧按自然段显示。可翻译本段、本页或全文 | 新译文使用文本模型，缓存可复用 |
+| 看论文框架和思维导图 | 点击「生成分析」，展开左侧全文框架或切换到「思维导图」 | 生成时使用文本模型 |
+| 带上下文提问 | 点段落下的「追问」，或框选图片后打开 Agent 浮窗 | 文字使用文本模型，图片需要视觉模型 |
+
+**PDF.js 已随应用打包。** Windows 无需单独安装 PDF.js。打开 PDF 时，浏览器渲染原文，部署 MedReader 的设备提取标题、段落、图注和引用，并建立知识库索引。这个过程无需解析服务令牌。使用远程部署时，PDF 会上传并保存在该服务器上。
+
+**阅读提示**　正文和图注可以在同一页采用不同栏数。点击段落后可核对原文高亮范围。默认折叠部分脚注、出版信息和图内小字。扫描件可查看原页和框选提问，翻译前请先补充 OCR 文字层。原文显示异常时，可以尝试「按页看图」。
 
 ---
 
@@ -38,9 +56,7 @@ MedReader Agent 是一个面向生命科学研究者的开源 AI 阅读器，专
 
 ### 当前状态
 
-**v0.3.4（参赛展示版）** 将公开页面的介绍统一为四维度，移除网页中的个人署名、学校标识和个人仓库入口，并隐藏阅读工作区的账号姓名与邮箱。「问题与背景」下的「已有不足」小标题显示为「研究现状」，保存的分析内容保持不变。详见 [版本记录](CHANGELOG.md)。
-
-自 v0.3.3 起支持 Docker Compose 和 macOS / Windows 本地部署，增加 MinerU 阶段显示、已上传任务恢复和直接本地文字兜底。云端解析耗时受排队和网络影响，2026-10-03 的测试任务持续返回 `pending`；本地读取已保存的正文、PDF 和图片无需重新解析。AI 问答与分析仍需配置模型并联网。详见 [本地部署与升级说明](LOCAL_DEPLOY.md)。
+v0.4.0 支持本地解析、分栏阅读和段落对照。旧文献原有的结构化正文与图表仍可读取。升级不会自动把所有历史文献重新解析。`download/` 下的旧版白皮书仅保留作历史资料，安装和使用方式以本页及快速开始为准。
 
 ---
 
@@ -51,7 +67,7 @@ MedReader Agent 是一个面向生命科学研究者的开源 AI 阅读器，专
 读一篇主刊 figure 密集型文章（比如 Cell 的 7-panel 主图、Nature 的多模态机制图），你过去的实际工作流大概是这样：
 
 - **A 窗口**：知云文献翻译或 Adobe Reader 看 PDF 原文
-- **B 浮窗**：知云划词翻译，遇到专业术语随时查
+- **B 浮窗**：外部翻译工具，遇到专业术语随时查
 - **C 浏览器 1**：Google Scholar 查这篇论文的引用与被引
 - **D 浏览器 2**：PubMed 检索作者的其他相关工作
 - **E 浏览器 3**：ChatGPT / Claude 网页版，问"Figure 2C 这个流式图说明了什么"
@@ -71,13 +87,10 @@ MedReader Agent 是一个面向生命科学研究者的开源 AI 阅读器，专
 
 ### MedReader 的回答
 
-一个界面，一条主线 —— **figure 就是阅读流本身，不是离开阅读流的附属品**。
-
-1. **PDF 原文 + 自动提取的 figure + caption 同屏对齐**：上传 PDF 后，MinerU 把每个 figure 单独切出来，配上完整 caption，左侧是 PDF，右侧是 figure 卡片列表
-2. **4 层分析锚定 figure 编号**：分析结果不是抽象总结，而是直接引用"Figure 2A 显示…Figure 5 揭示…Figure 6B 验证…"，点击编号就能跳回对应 figure
-3. **多 LLM 对话上下文自带原文 + figure + 引文**：你问任何问题，AI 看到的上下文里就有完整正文 + 当前 figure + 它的 caption + 引用它的句子，答完能溯源到原文段落
-4. **VLM 直接看 figure 原图逐 panel 解释**：不懂 Figure 4G 那个 UMAP？点"深度解析"，视觉模型直接读图，按 panel A/B/C/D 顺序拆解每个子图含义
-5. **引文追溯闭环**：figure → 找到正文哪句话引用它 → 跳到对应段落 → 段落上下文联动高亮 → 再回到 figure 看更细的 panel
+1. 导入 PDF 时，系统按图注和版面提取主图，保存来源页码。图表边界不明确时保留整页预览。
+2. 点击「生成分析」后，从左侧框架打开图表卡片，查看图注，或者跳回原图核对。
+3. 点击「问这张图」将图片附到提问中。检查附件后发送，视觉模型会收到所选图片。也可以手动框选其中一个面板。
+4. 点击正文或译文定位原段。需要继续讨论时，点击「追问」将本段带入 Agent。
 
 ### 为什么是 figure-first 而不是 text-first
 
@@ -90,21 +103,21 @@ MedReader Agent 是一个面向生命科学研究者的开源 AI 阅读器，专
 
 读这种文章，文字反而是 figure 的注脚。如果你不能在阅读过程中高效地看 figure、对齐 caption、理解 panel 之间的逻辑关系，你就**没有读懂这篇论文**。传统 PDF 阅读器把 figure 当附属品（要么嵌在文字流里要么根本不提取），导致"读图"必须离开阅读流——这是 MedReader 要解决的根本问题。
 
-MinerU 提供的 block 级解析（含 `page_idx` / `bbox` / `chart_caption` 字段）让"figure 与正文 caption 完整对齐"在工程上第一次成为可能。MedReader 把这个能力用到了极致。
+每个结构化内容块保留来源页码，便于核对原文。图注、图像和正文里的引用可以关联到同一张主图。
 
 ---
 
 ## § III. 核心功能全景
 
-### 1. PDF 上传与 MinerU block 级解析
+### 1. PDF 上传与本地解析
 
-上传 PDF 后，调用 MinerU Cloud 的 v4 batch upload API 完成解析。返回的不是平铺文本，而是带 `page_idx`、`bbox`、`text_level` 的 block 数组——每个 block 知道自己在第几页、坐标范围、是标题还是段落还是图片。这些 block 后续驱动了 figure 提取、引文对齐、思维导图布局、段落导航高亮等所有下游能力。
+PDF.js 读取文字层并按版面组织标题、段落和图注。结构化内容保存在 `Paper.blocksJson`，支持章节导航和知识库索引。需要分析时点击「生成分析」。
 
-PDF 大小限制 50MB（与 `experimental.proxyClientMaxBodySize` 一致），MinerU vlm 模式对 30+ 页大 PDF 解析约 4–6 分钟，有 10 分钟硬上限后回退到 pdfjs-dist 离线解析作为兜底。
+单份 PDF 上限 50 MB。扫描件可以查看原页和选图提问，翻译和全文分析需要可提取的文字层。
 
 ### 2. Figure 提取与 caption 对齐
 
-`src/lib/extract-figures.ts` 从 MinerU 的 content_list 中筛出所有 `type === "image"` 的 block，配合 `chart_caption` 字段构建 Figure 记录。这里有一个关键细节：**MinerU vlm 模式输出的 `chart_caption` 是数组而不是字符串**，典型结构是 `["A", "B", "Single-cell RNA-seq reveals...", "Figure 2. ..."]`——前几项是 panel label（A/B/C），最后一项才是真正的 figure caption。
+`src/lib/pdf-local.ts` 根据图注、所在栏与相邻正文判断裁图范围。图像包含矢量绘图、文字标签和嵌入位图。表格及不能可靠裁出的图片使用原页预览。`src/lib/extract-figures.ts` 从块中筛出主图，支持旧文献的独立图注和图片块。
 
 提取逻辑要正确识别 panel label vs figure caption，把 panel count 写入 `Figure.panelCount`，把完整 caption 写入 `Figure.caption`。补充材料图（Fig. S / Extended Data）在提取阶段就被过滤掉，不进入主表。
 
@@ -149,9 +162,9 @@ PDF 大小限制 50MB（与 `experimental.proxyClientMaxBodySize` 一致），Mi
 
 ## § IV. 典型使用场景
 
-### 场景 1：组会前 10 分钟读懂主刊文章
+### 场景 1：组会前核对主图
 
-每周组会要精读一篇 30 页的 Cell 文章。过去需要花 1 小时来回切窗口——读 PDF、查术语、问 ChatGPT、整理笔记。现在上传 PDF，等 3 分钟解析完成，4 层分析 + figure 全解立刻可用，10 分钟就能复述"这篇论文的科学问题是什么、核心 figure 是 2A 和 5C、创新点在哪、作者回避了什么"。节省时间约 50 分钟/篇。
+先对照摘要，再生成全文框架，沿论证主线逐图核对实验设计和原文。只翻译需要精读的段落，可以减少模型调用。
 
 ### 场景 2：写综述时跨多篇论文做 figure 横向对比
 
@@ -184,7 +197,7 @@ PDF 大小限制 50MB（与 `experimental.proxyClientMaxBodySize` 一致），Mi
 │                            浏览器 / 用户                              │
 │  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌────────────┐ │
 │  │ PDF Viewer   │ │ Block Reader │ │ Mindmap View │ │ Chat Panel │ │
-│  │ (pdfjs-dist) │ │ (MinerU MD)  │ │ (Dagre)      │ │ (多 LLM)   │ │
+│  │ (pdfjs-dist) │ │ (Markdown )  │ │ (Dagre)      │ │ (多 LLM)   │ │
 │  └──────────────┘ └──────────────┘ └──────────────┘ └────────────┘ │
 │  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐                  │
 │  │ Figure Chain │ │ Outline Nav  │ │ Translation  │                  │
@@ -203,7 +216,7 @@ PDF 大小限制 50MB（与 `experimental.proxyClientMaxBodySize` 一致），Mi
 │  └────────────────────────────────────────────────────────────────┘ │
 │                                                                      │
 │  ┌─────────────────── Business Logic (src/lib/) ──────────────────┐ │
-│  │ mineru.ts          — MinerU API client (AbortController+retry) │ │
+│  │ pdf-local.ts       — PDF.js 本地文字与图表提取                │ │
 │  │ extract-figures.ts — Figure 提取与 caption 对齐                 │ │
 │  │ align-citations.ts — 引文追溯映射                              │ │
 │  │ analyze-stage2.ts  — 4 层分析 prompt + LLM 调用                │ │
@@ -218,8 +231,8 @@ PDF 大小限制 50MB（与 `experimental.proxyClientMaxBodySize` 一致），Mi
 ┌─────────────────────┐         ┌────────────────────────┐
 │  Prisma + SQLite    │         │   外部 API             │
 │  ./data/custom.db   │         │ ┌────────────────────┐ │
-│                     │         │ │ MinerU Cloud       │ │
-│  • User / Account   │         │ │ (PDF 解析)         │ │
+│                     │         │ │ 视觉模型           │ │
+│  • User / Account   │         │ │ (附图提问)         │ │
 │  • Paper / Figure   │         │ ├────────────────────┤ │
 │  • ChatLog          │         │ │ DeepSeek / OpenAI  │ │
 │  • TokenUsage       │         │ │ / 智谱 / Moonshot  │ │
@@ -231,7 +244,7 @@ PDF 大小限制 50MB（与 `experimental.proxyClientMaxBodySize` 一致），Mi
                                 └────────────────────────┘
 
 部署层: Docker Compose (medreader + 可选 searxng)
-        node:20-alpine + tini + bun + Caddy 反代
+        node:22-alpine + tini + Caddy 反代
         持久化卷: ./data (SQLite) + ./uploads (PDF + 提取的 figure 图片)
 ```
 
@@ -251,7 +264,7 @@ PDF 大小限制 50MB（与 `experimental.proxyClientMaxBodySize` 一致），Mi
 | 状态管理 | Zustand（client）+ TanStack Query（server） | 比 Redux 轻、比 Context 高效 |
 | ORM | Prisma 6 + SQLite | 类型安全、迁移简单、单机零运维 |
 | 认证 | NextAuth.js v4 | 邮箱密码 + Session，未来加 OAuth 不用改架构 |
-| PDF 解析 | MinerU Cloud + pdfjs-dist 兜底 | MinerU 提供 block 级结构，pdfjs 保证可用性 |
+| PDF 解析 | pdfjs-dist / @napi-rs/canvas | 本地文字层、段落、插图及原页预览 |
 | 思维导图 | Dagre + @xyflow/react | 自动布局 + 可交互节点 |
 | 多 LLM | 自研抽象层（OpenAI 兼容协议） | 6 个 provider 一套接口，用户可秒切 |
 | 部署 | Docker Compose + Caddy | 一键起、自动 HTTPS、资源占用低 |
@@ -279,7 +292,7 @@ TokenUsage   ─── LLM 调用 token 消耗 + 成本估算 (admin 面板数�
 
 关键字段说明：
 
-- **Paper.blocksJson**：MinerU content_list.json 的字符串化 JSON，包含每个 block 的 `page_idx` / `bbox` / `text_level`，是所有下游能力（figure 提取、引文对齐、思维导图）的源头
+- **Paper.blocksJson** 保存段落、标题和图注。新内容块的 `page_idx` 从 0 开始，`bbox` 采用归一化坐标。
 - **Paper.analysisJson**：4 层分析的字符串化 JSON，前端 OutlinePanel 和 MindmapView 共享这一份数据
 - **Figure.isLinchpin**：Call A 输出，每篇论文 ≤2 个核心 figure，前端用特殊标记突出显示
 - **Figure.detailJson**：Call B 输出，结构为 `{ question, closure, layers[], bridge }`，用户展开 figure 卡片时按需填充
@@ -288,27 +301,26 @@ TokenUsage   ─── LLM 调用 token 消耗 + 成本估算 (admin 面板数�
 ### 完整数据流
 
 ```
-1. 用户上传 PDF
+1. 用户上传 PDF（同一账号已有完整副本时直接复用）
    └─> /api/upload 收到 FormData
        ├─> 写入 ./uploads/<uuid>.pdf
        ├─> 创建 Paper 记录 (parseStatus="pending")
-       └─> 异步触发 parseWithMinerU()
+       └─> 异步触发 ensurePaperParsing()
 
-2. MinerU 解析 (src/lib/mineru.ts)
-   ├─> Step 1: POST /api/v4/file-urls/batch → 拿到 presigned OSS URL + batch_id
-   ├─> Step 2: PUT PDF 到 OSS (无 Content-Type，避免签名不匹配)
-   ├─> Step 3: 轮询 /api/v4/extract-results/batch/{batch_id} (3.5s 间隔，10min 上限)
-   └─> Step 4: 下载 full_zip_url，JSZip 解压，读 full.md + content_list.json
+2. PDF.js 本地解析 (src/lib/pdf-local.ts)
+   ├─> 读取文字和坐标，分栏分段
+   ├─> 识别标题与图注，按页渲染和裁图
+   └─> 生成 Markdown、内容块和本地图片路径
 
 3. 写回 Paper
-   ├─> Paper.markdown = full.md 内容
-   ├─> Paper.blocksJson = JSON.stringify(content_list)
-   ├─> Paper.imagesDir = uploads/<base>_images/
-   ├─> Paper.pageCount = 推断的页数
+   ├─> Paper.markdown = 结构化正文
+   ├─> Paper.blocksJson = JSON.stringify(blocks)
+   ├─> Paper.imagesDir = uploads/<base>_local_images/
+   └─> Paper.pageCount = PDF 页数
 
 4. Figure 提取 (extractAndStoreFigures)
    ├─> 从 blocks 筛 type==="image"
-   ├─> 解析 chart_caption 数组 (识别 panel label)
+   ├─> 读取配对的图注和图片路径
    ├─> 过滤补充材料图 (Fig. S / Extended Data)
    └─> 批量创建 Figure 记录 (db.$transaction 保证原子性)
 
@@ -322,8 +334,8 @@ TokenUsage   ─── LLM 调用 token 消耗 + 成本估算 (admin 面板数�
        否则前端看到 done 但 figures 为空，永远不重试 (历史 bug 已修复)
 
 7. 前端拉取
-   ├─> 4 层分析 (如果 analysisJson 为空，触发 /api/analyze 异步生成)
-   ├─> Figure Chain (Call A 批量分析)
+   ├─> 显示原文和段落对照，读取已有分析
+   ├─> 按需生成分析和主图解读
    └─> 用户交互 (Call B 按需深度解析)
 ```
 
@@ -337,49 +349,11 @@ TokenUsage   ─── LLM 调用 token 消耗 + 成本估算 (admin 面板数�
 
 ## § VII. 工程亮点 — 生产级可靠性
 
-### 1. mineruFetch + AbortController 超时控制
+### 1. 本地分页处理
 
-`src/lib/mineru.ts` 包装了一个 `mineruFetch` 函数，每个 HTTP 调用都有独立的 `timeoutMs`：
+逐页提取文字，需要图表时再渲染页面。长边上限为 4096 像素，单页渲染上限为 800 万像素。页面处理完成后释放资源。
 
-| 调用场景 | timeoutMs | 理由 |
-|---|---|---|
-| POST submit | 30s | MinerU 通常 500ms 返回 |
-| PUT upload | 30s × MB 数，封顶 5min | 文件越大传得越久 |
-| Poll status | 30s | 单次轮询不应超 30s |
-| Download zip | 180s | 大论文 zip 可能 50MB+ |
-
-实现用 `AbortController` + `setTimeout`，不依赖 undici（Next.js 16 Turbopack 与 undici 8.x 不兼容）。每次调用都打印 timing 日志：`[mineru] POST mineru.net → 200 in 580ms`，便于线上排查慢请求。
-
-### 2. fetchWithRetry 瞬态错误重试
-
-`TRANSIENT_ERR_CODES` 集合包含 9 个可重试错误码：
-
-```typescript
-const TRANSIENT_ERR_CODES = new Set([
-  "UND_ERR_HEADERS_TIMEOUT",  // server 头部超时
-  "UND_ERR_BODY_TIMEOUT",     // body 中断
-  "UND_ERR_CONNECT_TIMEOUT",  // TCP 连不上
-  "UND_ERR_SOCKET",           // socket 异常关闭
-  "ABORT_TIMEOUT",            // 我们自己的 AbortController 触发
-  "ECONNRESET",               // TCP RST
-  "ECONNREFUSED",             // 服务未启动
-  "ENOTFOUND",                // DNS 失败
-  "EAI_AGAIN",                // DNS 临时失败
-  "ETIMEDOUT",                // OS 级超时
-]);
-```
-
-重试策略：3 次线性退避（1s / 2s / 3s）。HTTP 5xx 也重试，4xx 不重试（client error 不会自愈）。
-
-### 3. DOMException.message getter-only 修复
-
-这是一个真实的线上 bug。旧代码在 catch 块里写 `e.message = "Request aborted..."` 试图覆盖错误消息，但当 `e` 是 `DOMException`（AbortController.abort() 抛出的类型）时，`.message` 在原型链上是 **getter-only**，直接赋值会抛 `TypeError: Cannot set property message of which has only a getter`。
-
-这个 TypeError 会 mask 掉原始的 abort 错误，向上冒泡变成"MinerU parse failed: TypeError"，但其实 MinerU API 本身完全正常（200 OK）。
-
-修复方案：用局部变量 `logMsg` 替代直接赋值；当 normalized code 与原始 `e.code` 不一致时（DOMException.code 是数字 getter，不是字符串），wrap 成普通 `Error` 对象带 `.code` 作为 own property，保证 `fetchWithRetry` 的 `TRANSIENT_ERR_CODES.has(code)` 查找生效。
-
-### 4. Path 遍历防御
+### 2. 图片路径检查
 
 `/api/paper-images` 和 `/api/figure-image/[figureId]` 两个路由服务用户上传的图片。早期代码用 `path.startsWith(ALLOWED_ROOT)` 做边界检查，但这种检查可被同级目录绕过（比如 `/app/uploads/../etc/passwd` 经过 normalize 后仍以 `/app/uploads/` 开头，但实际指向了系统文件）。
 
@@ -395,12 +369,11 @@ if (relative.startsWith("..") || path.isAbsolute(relative)) {
 
 这种方式对符号链接、`..`、双斜杠、URL 编码等都有效。
 
-### 5. Quota 限流
+### 3. AI 用量限制
 
 `src/lib/quota.ts` 实现按 user + action + day 三元组计数：
 
-- `mineru_parse`：每人每天 10 次（admin 角色绕过）
-- `chat` / `translate` / `vision`：每人每天 100 次
+- 默认每日问答 50 次、翻译 100 批、视觉问答 20 次。段落翻译每批最多 6 个单元、合计 3,600 字符。超长段落分批请求后合并展示。命中缓存和 PDF 解析不计入翻译额度。
 - 计数存储在 `DailyQuota` 表，`@@unique([userId, action, day])` 保证原子 upsert
 - 时区按 UTC+8（北京时间），0 点重置
 - 匿名用户（未登录）按 IP+UA hash 识别，单独限额
@@ -519,7 +492,6 @@ anthropic: { "claude-3-5-sonnet": { input: 21.7, output: 109 } }
 
 通过 `UsageEvent` 表的 `meta` 字段记录失败事件：
 
-- MinerU 解析失败次数 + 错误类型分布（fetch failed / OOM / 超时）
 - LLM 调用 5xx 错误统计
 - Figure 提取失败次数
 
@@ -610,7 +582,6 @@ cp .env.production.example .env.production
 # 编辑 .env.production，至少填：
 #   NEXTAUTH_SECRET=<openssl rand -base64 32>
 #   NEXTAUTH_URL=http://your-server-ip:3000
-#   MINERU_API_TOKEN=<从 mineru.net 获取>
 #   DEEPSEEK_API_KEY=<从 platform.deepseek.com 获取>
 
 # 3. 构建并启动
@@ -665,7 +636,7 @@ docker compose up -d
 ```yaml
 volumes:
   - ./data:/app/data          # SQLite 数据库 + 配置
-  - ./uploads:/app/uploads    # 上传的 PDF + MinerU 提取的 figure 图片
+  - ./uploads:/app/uploads    # 上传的 PDF + 本地提取的 figure 图片
 ```
 
 备份只需 tar 这两个目录：
@@ -684,7 +655,7 @@ tar -czf medreader-backup-$(date +%Y%m%d).tar.gz data/ uploads/ .env.production
 cd /opt/medreader
 
 # 看实时日志
-docker compose logs -f medreader | grep -E '\[mineru\]|\[upload\]|\[figure\]'
+docker compose logs -f medreader | grep -E '\[pdf-local\]|\[upload\]|\[figure\]'
 
 # 拉新代码 + 重建 + 重启
 git pull && docker compose up -d --build medreader
@@ -706,14 +677,14 @@ docker image prune -f
 ### 认证与授权
 
 - **NextAuth.js v4**：邮箱 + 密码注册登录，Session cookie 保持登录态
-- **匿名上传已禁用**：所有上传必须登录（生产环境硬性要求，防止滥用 MinerU 额度）
+- **PDF 上传需要登录**
 - **bcryptjs 密码哈希**：salt rounds 10，不存明文
 - **角色系统**：`User.role` 字段，`user` | `admin` 两级，admin 可访问 `/admin` 路由且绕过 quota 限制
 
 ### 文件安全
 
 - **UPLOADS_DIR 隔离**：所有上传文件存 `/app/uploads/`，与系统目录隔离
-- **cuid 文件名**：上传的 PDF 重命名为 cuid（如 `cms9wvlw8000...pdf`），不暴露原始文件名
+- **文件名**　上传的 PDF 使用随机 UUID 保存。
 - **Path 遍历防御**：见 § VII 第 4 点，`path.resolve` + `path.relative` 双重检查
 - **50MB 上限**：`experimental.proxyClientMaxBodySize: "50mb"` 在 Next.js 16 配置生效
 
@@ -721,7 +692,6 @@ docker image prune -f
 
 - `.env.production` 在 `.gitignore` 中，不入库
 - `.env.production.example` 只提供字段名，secret 值用占位符
-- 日志中所有 API key 自动 redact（`MINERU_API_TOKEN=***REDACTED***`）
 - OSS presigned URL 的签名 query string 不打印到日志（只打 host）
 
 ### HTTP 安全
@@ -733,8 +703,8 @@ docker image prune -f
 ### 开源协议与贡献
 
 - **协议**：MIT，可商用、可修改、可分发，只需保留版权声明
-- **依赖全部开源友好**：Next.js (MIT) / Prisma (Apache-2.0) / shadcn/ui (MIT) / Tailwind CSS (MIT) / React (MIT) / MinerU SDK (Apache-2.0) / pdfjs-dist (Apache-2.0) / Dagre (MIT) / Recharts (MIT) / NextAuth (ISC)
-- **不锁死商业 SaaS**：MinerU 是云 API 但有开源版本可自托管、所有 LLM 都可换 CUSTOM_LLM、SQLite 可换 PostgreSQL，整个架构不依赖任何不可替代的商业服务
+- **依赖全部开源友好**：Next.js (MIT) / Prisma (Apache-2.0) / shadcn/ui (MIT) / Tailwind CSS (MIT) / React (MIT) / pdfjs-dist (Apache-2.0) / Dagre (MIT) / Recharts (MIT) / NextAuth (ISC)
+- **模型可配置**，文本模型和视觉模型可分别设置。
 - **贡献流程**：Fork → 创建 feature branch → 提 PR → CI 通过后合并到 main
 - **Issue 模板**：bug 报告 / 功能请求 / 文档改进三种模板，引导用户提供必要信息
 - **代码风格**：ESLint + Prettier，TypeScript strict mode
@@ -743,7 +713,7 @@ docker image prune -f
 
 ## § XIII. 路线图
 
-### 短期（v0.4，2026 Q4）
+### 后续计划
 
 - **协作标注**：多人给同一 figure 加批注，类似 Google Docs 评论
 - **Figure 跨论文对比视图**：把多篇论文的同主题 figure 放一个页面横向比较
@@ -761,7 +731,6 @@ docker image prune -f
 
 ### 长期（v1.0，2027 Q3）
 
-- **自托管 MinerU**：摆脱云依赖，MinerU 开源版本本地部署
 - **移动端适配**：响应式 UI + PWA，平板/手机可读
 - **插件系统**：第三方可以开发自己的分析模块（比如特定领域的 figure 解析器）
 - **审稿辅助模式**：upload 一篇待审稿论文，AI 按审稿人视角生成 review report
@@ -771,15 +740,13 @@ docker image prune -f
 
 ## § XIV. 限制与已知问题
 
-诚实说明当前限制，避免用户预期落差：
-
-1. **MinerU vlm 模式对 30+ 页大 PDF 解析 4–6 分钟**：有 10 分钟硬上限，超时后回退到 pdfjs-dist 离线解析（无 figure 提取、无 4 层分析，只能看 PDF 原文 + 翻译）。这是为了不让单个用户耗尽 MinerU 配额。
+1. **扫描件**需要先添加 OCR 文字层，才能自动提取正文。
 
 2. **单 LLM 调用无并发限制**：当前没有全局限流，极端情况（多个用户同时分析）可能触发 provider rate limit。短期靠 quota 限流兜底，长期需要加 queue。
 
 3. **SQLite 单机部署**：不支持多实例水平扩展。如果要部署多台服务器做负载均衡，需要先迁移到 PostgreSQL（Prisma 改 connection string 即可，业务代码不动）。
 
-4. **Figure panel 自动切分依赖 MinerU 输出质量**：复杂 figure（8+ panel、嵌套子图、非标准布局）可能漏切或错切。Call B 的 VLM 会尽力解释，但无法完全替代人工识别。
+4. **图表边界**通过版面和图注推断，复杂排版可能出现漏图或错切。可在原文中框选需要的范围。
 
 5. **1.8G 内存服务器跑 build 会 OOM**：Next.js 16 Turbopack 编译需要 1.5GB+ 内存。解决方案见 § XI 资源调优（build 时停容器 / 本地 build 后 scp 镜像）。
 
@@ -797,13 +764,11 @@ docker image prune -f
 
 **核心解析与渲染**
 
-- [**MinerU**](https://github.com/opendatalab/MinerU)（OpenDataLab，Apache-2.0）：PDF 解析基础设施，提供 block 级 `page_idx` / `bbox` / `chart_caption` 结构，让 figure 提取与 caption 对齐在工程上成为可能
-- [**pdf.js**](https://github.com/mozilla/pdf.js)（Mozilla，Apache-2.0）：PDF 渲染与离线解析兜底，MinerU 失败时保证可用性
-- [**JSZip**](https://github.com/Stuk/jszip)（MIT）：解压 MinerU 返回的 full_zip
+- [**PDF.js**](https://github.com/mozilla/pdf.js) 提供 PDF 渲染和本地解析能力。
 
 **前端框架与组件**
 
-- [**Next.js**](https://github.com/vercel/next.js)（Vercel，MIT）：App Router + RSC + Turbopack，五面板协同的架构基础
+- [**Next.js**](https://github.com/vercel/next.js)（Vercel，MIT）：App Router + RSC + Turbopack，阅读工作台的架构基础
 - [**React**](https://github.com/facebook/react)（Meta，MIT）：UI 范式
 - [**shadcn/ui**](https://github.com/shadcn-ui/ui)（MIT）：New York 风格组件库，可复制粘贴的可控组件
 - [**Tailwind CSS**](https://github.com/tailwindlabs/tailwindcss)（Tailwind Labs，MIT）：原子化样式系统
@@ -854,7 +819,7 @@ docker image prune -f
 
 ### 红色宣传页
 
-项目的公开 landing page（访问根路径 `/`）采用 **burgundy 期刊风**设计——深红色 (`--burgundy: #6b2737`) 配米色纸面 (`--paper: #f5efe6`)，致敬传统学术期刊的封面美学。已登录用户在 header 点"进入工作台"跳转 `/app`，未登录用户主 CTA 指向 `/login`（登录是入口，注册是次选）。
+项目的公开 landing page（访问 `/landing`）采用 **burgundy 期刊风**设计——深红色 (`--burgundy: #6b2737`) 配米色纸面 (`--paper: #f5efe6`)，致敬传统学术期刊的封面美学。已登录用户在 header 点"进入工作台"跳转 `/app`，未登录用户主 CTA 指向 `/login`（登录是入口，注册是次选）。
 
 ### 许可证
 
@@ -874,7 +839,7 @@ The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 ```
 
-完整许可证见 [LICENSE](LICENSE) 文件。
+
 
 ### 贡献指南
 
@@ -891,4 +856,4 @@ copies or substantial portions of the Software.
 **仓库**：[github.com/Cymene1205/Medreader](https://github.com/Cymene1205/Medreader)
 **作者**：[行止集 · Biorhythm](https://github.com/Cymene1205) · 华中科技大学同济医学院
 **协议**：MIT
-**版本**：v0.3.4 · 2026
+**版本** v0.4.0 · 2026

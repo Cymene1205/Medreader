@@ -163,15 +163,21 @@ export async function POST(req: NextRequest) {
       const parsed = parseJsonLoose(raw) as any;
       analysisResults = Array.isArray(parsed?.figures) ? parsed.figures : [];
     } catch (e) {
-      console.warn("[figures] Call A LLM failed:", e);
-      // Continue — we'll write empty question/method/role fields so the
-      // frontend can show the "generation failed · retry" state.
+      const auth = e instanceof Error && /LLM error (401|403)/.test(e.message);
+      return NextResponse.json({
+        error: auth ? "模型鉴权失败，请检查模型设置中的 API Key 和接口地址" : "图表解读失败，已保留原有结果，请重试。",
+      }, { status: auth ? 422 : 502 });
     }
 
     // Index by label for quick lookup
-    const byLabel: Record<string, (typeof analysisResults)[number]> = {};
+    const byLabel: Record<string, (typeof analysisResults)[number]> = Object.create(null);
     for (const r of analysisResults) {
-      if (r && typeof r.label === "string") byLabel[r.label] = r;
+      if (r && typeof r.label === "string" && typeof r.question === "string" && r.question.trim()) {
+        byLabel[r.label] = r;
+      }
+    }
+    if (!paper.figures.some((f) => byLabel[f.label])) {
+      return NextResponse.json({ error: "模型未返回对应图表的解读，已保留原有结果。" }, { status: 502 });
     }
 
     // Compute chainIndex: order of first non-supp citation per figure.
@@ -188,7 +194,7 @@ export async function POST(req: NextRequest) {
     // Write back to DB. We do this in a transaction so a partial-write
     // doesn't leave the paper in an inconsistent state.
     await db.$transaction(
-      paper.figures.map((f) => {
+      paper.figures.filter((f) => byLabel[f.label]).map((f) => {
         const r = byLabel[f.label];
         const chainIndex = firstCiteOrder[f.label] ?? null;
         return db.figure.update({

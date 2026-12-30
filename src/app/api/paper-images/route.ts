@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 /**
  * GET /api/paper-images?dir=<absolute path>&name=<filename>
  *
- * Serves an image extracted by MinerU to disk. The `dir` parameter is
+ * Serves an image stored alongside the parsed paper. The `dir` parameter is
  * the absolute path stored in Paper.imagesDir; we validate it lives
  * under the configured uploads root to prevent directory traversal.
  *
@@ -23,7 +23,7 @@ export const runtime = "nodejs";
  *     A naive `startsWith` check is bypassable by sibling dirs
  *     like `/home/z/my-project/uploads-evil`.
  */
-const ALLOWED_ROOT = resolve(process.env.UPLOADS_DIR || "/home/z/my-project/uploads");
+const ALLOWED_ROOT = resolve(/* turbopackIgnore: true */ process.env.UPLOADS_DIR || "/home/z/my-project/uploads");
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
 
   // Resolve the dir to an absolute, normalized path. `resolve` handles
   // `..`, `./`, and trailing slashes.
-  const resolvedDir = resolve(dir);
+  const resolvedDir = resolve(/* turbopackIgnore: true */ dir);
 
   // `path.relative` returns:
   //   - "" if resolvedDir === ALLOWED_ROOT

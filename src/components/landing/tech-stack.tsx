@@ -5,7 +5,6 @@ import {
   Braces,
   Palette,
   Database,
-  Cloud,
   Cpu,
   GitBranch,
   Boxes,
@@ -46,7 +45,7 @@ const LAYERS: Layer[] = [
     layer: "AI / 解析能力",
     en: "AI Capabilities",
     items: [
-      { name: "MinerU Cloud", role: "PDF → Markdown", icon: Cloud },
+      { name: "PDF.js", role: "PDF → Markdown", icon: Cpu },
       { name: "DeepSeek-V3", role: "结构化分析 + 对话", icon: Cpu },
       { name: "Dagre", role: "思维导图布局", icon: Network },
       { name: "react-resizable-panels", role: "五面板协同", icon: Workflow },
@@ -74,7 +73,7 @@ export function TechStack() {
               一个为长期阅读而设计的技术栈
             </h2>
             <p className="font-serif-cn text-[var(--ink-soft)] text-lg leading-relaxed max-w-3xl">
-              全栈 TypeScript + 现代 React。解析能力依托 MinerU Cloud，推理能力依托 DeepSeek，
+              全栈 TypeScript + 现代 React。解析能力依托 PDF.js，推理能力依托 DeepSeek，
               所有数据沉淀在本地 SQLite，便于长期累积个人文献库。
             </p>
           </div>
@@ -129,7 +128,7 @@ export function TechStack() {
           <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-stretch text-center">
             {[
               { name: "PDF 上传", tech: "Browser", color: "var(--ink)" },
-              { name: "MinerU 解析", tech: "Cloud API", color: "var(--burgundy)" },
+              { name: "本地解析", tech: "PDF.js", color: "var(--burgundy)" },
               { name: "结构化存储", tech: "SQLite + FS", color: "var(--moss)" },
               { name: "DeepSeek 分析", tech: "LLM API", color: "var(--gold)" },
               { name: "五面板工作区", tech: "React RSC", color: "var(--burgundy-deep)" },
@@ -190,7 +189,7 @@ export function TechStack() {
               的 1.2 GB 压缩到约 180 MB，冷启动 &lt; 5 秒。
             </p>
             <div className="mt-4 pt-3 border-t border-dotted border-[var(--rule)] font-serif-en italic text-xs text-[var(--ink-muted)]">
-              node:20-alpine · tini · standalone server.js
+              node:22-alpine · tini · standalone server.js
             </div>
           </div>
 

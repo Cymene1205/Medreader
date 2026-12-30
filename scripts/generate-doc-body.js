@@ -36,7 +36,7 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
     "MedReader Agent 的核心理念是：把大语言模型从「翻译器」或「摘要器」升级为「阅读伙伴」。这个阅读伙伴不是被动等待用户提问，而是主动分析论文结构、提炼论证逻辑、可视化知识图谱，并在用户阅读过程中持续提供上下文。具体而言，MedReader 围绕三个设计原则展开："
   ));
   content.push(bulletKV("原文优先", "任何 AI 生成的分析都必须能溯源到论文原文。MedReader 不允许 LLM 自由发挥，而是通过原文定位短语（quote）和段落锚点（heading）确保每一条分析结论都能被用户验证。这避免了 LLM 幻觉带来的误读风险。"));
-  content.push(bulletKV("多视角并行", "单一视角无法覆盖论文的全部价值。MedReader 同时提供 PDF 原文、智能解析、思维导图、Agent 对话、六维度分析五种视图，用户可以在不同视图间自由切换，从不同角度理解同一篇论文。"));
+  content.push(bulletKV("原文与译文对照", "原文、段落对照与全文框架可同时查看，选段后可在 Agent 浮窗继续提问。"));
   content.push(bulletKV("结构化输出", "论文的本质是结构化的论证，而不是线性的文字。MedReader 通过 LLM 把论文拆解为「科学问题 / 论证思路 / 实验方法与结果 / 论证逻辑解析 / 创新性 / 局限性」六个维度，每个维度都有专门的提示词工程（prompt engineering）保证输出深度。"));
   content.push(body(
     "这三个原则共同构成了 MedReader 与同类产品的差异化定位：不是更快的翻译、不是更短的摘要、不是更聪明的对话，而是一个真正理解论文结构、能持续辅助阅读的智能体（Agent）。"
@@ -58,28 +58,28 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
   // ════════════════════════════════════════════════════════════════════════
   content.push(h1("第二章  核心功能详解"));
 
-  content.push(h2("2.1  五面板布局总览"));
+  content.push(h2("2.1  阅读工作台"));
   content.push(body(
-    "MedReader Agent 采用五面板布局，把一篇论文的阅读体验拆解为五个并行的视图，每个视图承担不同的认知任务。这种布局参考了现代 IDE（集成开发环境）的多面板设计理念——正如程序员在写代码时需要同时看到文件树、代码、终端、调试器，研究者在读论文时也需要同时看到原文、结构、图谱、对话、分析。五个面板从左到右、从上到下依次为：原文段落导航 / 全文框架 / 原文 PDF / 智能解析 / Agent 提问，底部为思维导图独立标签页。"
+    "左侧可按页导航或查看全文框架，中间显示原文 PDF 或思维导图，右侧在段落对照和标注之间切换。"
   ));
   content.push(body(
-    "左侧两栏（原文段落导航 + 全文框架）承担「定位」功能，让用户随时知道自己在论文的哪个位置、这一节属于什么层级。中间三栏（PDF / 智能解析 / 思维导图）通过标签页切换，承担「阅读」功能，三种视图对应三种阅读节奏：PDF 是逐字精读、智能解析是结构化浏览、思维导图是宏观把握。右侧（Agent 提问）承担「对话」功能，用户可以基于全文随时提问。这种布局确保用户在阅读过程中无需频繁切换页面，所有关键信息都触手可及。"
+    "点击原文可定位对应段落，选择译文可以回到原文。长段落支持展开，翻译时会保留完整内容。"
   ));
 
   content.push(h2("2.2  PDF 原文阅读与图像定位"));
   content.push(body(
-    "MedReader 内置了基于 pdf.js 的高保真 PDF 阅读器，支持原文逐页渲染、文本选择、图表缩放。但它的核心价值不在于渲染本身，而在于与 MinerU 解析结果的深度联动——当用户在「智能解析」或「六维度分析」中点击某个原文定位短语时，PDF 阅读器会自动滚动到对应位置并高亮显示，让用户能够立即从 AI 分析跳回原文验证。这种「分析 → 原文」的双向跳转，是 MedReader 区别于普通 PDF 阅读器的关键。"
+    "MedReader 使用 PDF.js 渲染原文，支持文本选择、框选图表和页码定位。"
   ));
   content.push(body(
-    "更进一步的特性是图像定位。生物医学论文的图表（figures）往往承载了最关键的数据，但传统 PDF 阅读器中图表是「嵌在文字流里的图片」，难以单独查看。MedReader 通过 MinerU 解析提取出每张图表的独立图像文件，用户可以在「智能解析」视图中点击图表占位符，直接看到高分辨率原图，配合上下文文字说明，理解图表的实验逻辑。这对图表密集型的 Cell Press 论文尤其有价值。"
+    "在全文框架中点击查看图注可以预览图片。选择“问这张图”会将图像附到 Agent 浮窗，发送后由配置的视觉模型解读。"
   ));
 
-  content.push(h2("2.3  智能解析（MinerU 驱动的结构化分块）"));
+  content.push(h2("2.3  本地解析与段落翻译"));
   content.push(body(
-    "「智能解析」是 MedReader 的核心创新之一。它使用 MinerU Cloud API 对 PDF 进行深度解析，输出结构化的 Markdown + 块级 JSON，每个块都带有页面索引、边界框、文本层级（标题 / 段落 / 图表 / 公式）等元信息。这些块按照论文原始结构组织——H1 是大章节（Introduction / Results / Discussion / Methods），H2 是子小节，H3 是更细的层级——用户可以按章节快速跳转，也可以按块逐段阅读。"
+    "PDF.js 在部署 MedReader 的设备上提取段落、标题和图注。解析本身不调用模型。"
   ));
   content.push(body(
-    "智能解析的优势在于把一篇「扁平的 PDF」转化为了「结构化的数据库」。每个段落都是一个可寻址的单元，AI 分析、用户提问、原文跳转都可以精确到段落级别，而不是粗粒度的「整篇论文」。这种细粒度的结构化是后续六维度分析、Agent 提问能够准确溯源的基础。"
+    "点击翻译本段、翻译本页或全文翻译时，阅读器按自然段请求用户配置的模型，并保存译文以便复用。"
   ));
 
   content.push(h2("2.4  六维度 LLM 深度分析"));
@@ -129,7 +129,7 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
 
   content.push(h2("2.7  原文段落智能导航"));
   content.push(body(
-    "左侧的「原文段落导航」面板解决了传统 PDF 阅读中「找不到自己在哪一节」的问题。它不是简单地列出论文的 H1/H2/H3 标题——因为 MinerU 提取的 markdown 层级经常不可靠（例如 Cell Press 论文把「Novelty and Significance」标为 H1，把真正的 Results 子小节都嵌在它下面作为 H2）。MedReader 的创新在于：把这些原始标题列表交给 LLM 进行结构分析，让模型基于论文正文上下文判断哪些是真正的章节级标题（Introduction / Results / Methods / Discussion），哪些是子小节，哪些是期刊样板（Novelty and Significance / Data Availability / Author Contributions）。"
+    "没有生成分析时，左侧原文导航按页显示摘要信息。生成分析后，可以通过全文框架定位图表和原文。"
   ));
   content.push(body(
     "分析后的标题树以卡片形式呈现：大章节（major）显示为带左侧彩条的卡片，子小节（children）显示为缩进列表项。期刊样板（metadata）则被隐藏，因为它们不是论文的真正结构，用户需要时可以在 PDF 中找到。这种基于原文的结构分析，让段落导航在不同期刊、不同格式的论文上都能保持一致的准确性。"
@@ -140,7 +140,7 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
     "MedReader 内置了完整的用户系统，支持注册、登录、个人配额管理。基于 NextAuth.js 实现的认证系统保证了用户数据隔离——每个用户只能看到自己上传的论文和分析历史。系统还为匿名访问留了口子，让首次使用者无需注册即可体验核心功能，降低使用门槛。"
   ));
   content.push(body(
-    "配额管理模块限制了每个用户每天的 LLM 调用次数和 PDF 解析次数，避免恶意使用导致 API 成本失控。普通用户每天可以分析三到五篇论文，对绝大多数科研工作者而言已经足够；管理员可以在后台调整配额、查看使用统计、收集用户反馈。这种设计在「免费试用」与「成本可控」之间取得了平衡。"
+    "系统按天统计问答、翻译及图片提问的用量。"
   ));
 
   // ════════════════════════════════════════════════════════════════════════
@@ -212,10 +212,10 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
     ["UI 组件库", "shadcn/ui + Radix UI + Tailwind CSS 4"],
     ["状态管理", "React Hooks + 自定义 hook（无 Redux）"],
     ["思维导图", "@xyflow/react v12 + @dagrejs/dagre v3"],
-    ["后端运行时", "Node.js 20 + Bun（production）"],
+    ["后端运行时", "Node.js 22 + Bun（production）"],
     ["数据库 ORM", "Prisma 6 + SQLite"],
     ["认证系统", "NextAuth.js v4"],
-    ["PDF 解析", "MinerU Cloud API（主）+ pdfjs-dist（兜底）"],
+    ["PDF 解析", "PDF.js 本地解析"],
     ["LLM 提供商", "DeepSeek（默认）+ OpenAI / 智谱 / Moonshot / Anthropic / 自定义"],
     ["Markdown 渲染", "react-markdown + remark-gfm"],
     ["图标库", "lucide-react"],
@@ -224,7 +224,7 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
 
   content.push(h2("4.2  系统架构概览"));
   content.push(body(
-    "MedReader 采用经典的 Next.js 全栈架构，前端与后端在同一个代码仓库中，通过 App Router 的 API Routes 暴露后端能力。整体可以划分为四层：表现层（5 面板 UI + 交互逻辑）、API 层（Next.js API Routes，处理上传、分析、对话、翻译等请求）、服务层（LLM 调用封装、MinerU 解析封装、Prisma 数据访问）、持久化层（SQLite 数据库 + 文件系统 uploads 目录）。"
+    "MedReader 采用经典的 Next.js 全栈架构，前端与后端在同一个代码仓库中，通过 App Router 的 API Routes 暴露后端能力。整体可以划分为四层：表现层（5 面板 UI + 交互逻辑）、API 层（Next.js API Routes，处理上传、分析、对话、翻译等请求）、服务层（LLM 调用封装、PDF.js 解析封装、Prisma 数据访问）、持久化层（SQLite 数据库 + 文件系统 uploads 目录）。"
   ));
   content.push(body(
     "这种分层架构的好处是职责清晰：表现层只关心如何展示数据，API 层只关心请求路由和参数校验，服务层封装外部 API 调用和业务逻辑，持久化层负责数据存取。当某一层需要替换时（例如把 SQLite 换成 PostgreSQL，或把 DeepSeek 换成其他 LLM），改动可以局限在单层内，不会波及整体。"
@@ -232,13 +232,13 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
 
   content.push(h2("4.3  PDF 解析流程"));
   content.push(body(
-    "PDF 解析是 MedReader 的技术核心之一，因为后续所有的 AI 分析、段落导航、思维导图都依赖结构化的解析结果。系统采用双轨策略：优先调用 MinerU Cloud API 获得最佳解析质量，失败时回退到 pdfjs-dist 在本地解析。"
+    "PDF.js 在本地读取文字层及版面坐标，按栏和段落组织正文。"
   ));
   content.push(body(
-    "MinerU 是上海人工智能实验室开源的 PDF 解析服务，特别擅长处理学术论文这种结构复杂的文档——它能够识别双栏排版、提取图表为独立图像、保留标题层级、甚至解析数学公式。MinerU 返回的结果包含三部分：结构化的 Markdown 文本（保留 H1/H2/H3 层级）、块级 JSON（每个文本块带页面索引和边界框）、图像文件列表（每张图表一个 jpg/png 文件）。这三部分被分别用于智能解析视图、原文段落定位、图表独立展示。"
+    "解析结果包括 Markdown、带页码的结构化内容块，以及从 PDF 页面裁出的图表或整页预览。"
   ));
   content.push(body(
-    "当 MinerU 不可用（例如 API Token 过期或网络故障）时，系统会回退到 pdfjs-dist 在 Node 端本地解析。pdfjs-dist 的解析质量不如 MinerU——它只能提取纯文本，无法识别标题层级，也无法提取图表——但能保证基本可用性，让用户至少看到论文的文字内容。这种「主备双轨」设计确保系统在网络异常或服务故障时仍然能够工作。"
+    "扫描件可以查看原页和选图提问。如需全文分析，请先导入带有 OCR 文字层的版本。"
   ));
 
   content.push(h2("4.4  LLM 调用策略"));
@@ -254,7 +254,7 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
 
   content.push(h2("4.5  段落导航的 LLM 结构分析"));
   content.push(body(
-    "原文段落导航的难点在于：MinerU 提取的 H1/H2/H3 层级经常不可靠。例如 Cell Press 论文把「Novelty and Significance」标为 H1，把真正的 Results 子小节都嵌在它下面作为 H2；又比如某些论文直接列出子小节（如「梗死心脏中...」「SiglecF...」）却缺少「Results」总标题。如果直接按 MinerU 的层级渲染导航树，用户看到的会是一团乱麻。"
+    "同一页内的图注和正文可能使用不同的栏数。程序根据文字坐标和连续的空白区域判断阅读顺序，再合并段落。"
   ));
   content.push(body(
     "MedReader 的解决方案是：把原始标题列表和论文正文前 8000 字符一起交给 LLM，让模型基于正文上下文（而不仅是标题文本）判断每个标题的真正性质。LLM 输出一个 2 级树结构：每个节点标记为「major」（真正的章节）或「metadata」（期刊样板），子小节归入对应 major 的 children 数组。如果论文缺少 Results 总标题，LLM 会合成一个；如果某 H2 实际上是主要章节，LLM 会把它提升为 major。"
@@ -276,15 +276,15 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
     "用户认证基于 NextAuth.js v4 实现，支持邮箱密码登录和注册。密码使用 bcrypt 哈希存储，session 通过 JWT 签名（NEXTAUTH_SECRET）。每个用户的论文、聊天历史、个人 LLM 配置都通过 Prisma 关联到用户 ID，保证数据隔离。系统还支持匿名访问，未登录用户可以体验核心功能，但配额更低，且数据不持久化。"
   ));
   content.push(body(
-    "配额管理通过 DailyQuota 表实现，记录每个用户每天的 LLM 调用次数和 PDF 解析次数。每次调用前先检查配额，超额则返回 429 错误并提示用户。管理员可以在后台调整配额、查看使用统计、收集用户反馈（点赞 / 点踩）。这种设计在「免费试用」与「成本可控」之间取得了平衡，也为未来引入付费套餐预留了扩展空间。"
+    "DailyQuota 表记录每个用户每天的问答、翻译和图片提问用量。"
   ));
 
   content.push(h2("4.8  性能优化与容错"));
   content.push(body(
-    "MedReader 在性能和容错方面做了多项优化。首屏加载方面，Next.js 16 的 Turbopack 编译器把启动时间从 webpack 的 8 秒缩短到 1 秒以内；standalone 输出模式让生产构建可以直接用 Bun 运行，无需 Node_modules，启动时间进一步缩短到 100 毫秒以内。响应速度方面，PDF 上传后默认显示 PDF 视图，避免用户在 MinerU 解析的 30-90 秒等待中看到空白页面；解析完成后自动切换到智能解析视图（除非用户已手动切换过 tab）。"
+    "原文可以先打开阅读，后台继续提取正文与图表。"
   ));
   content.push(body(
-    "容错方面，每个 LLM 调用都包裹在 try-catch 中，单个维度失败不会影响其他维度的输出，而是显示「该维度分析失败，请稍后重试」的占位提示。MinerU 解析失败时自动回退到 pdfjs-dist。数据库写入失败时记录日志但不阻塞响应。这种「优雅降级」的设计哲学确保系统在部分故障时仍能提供可用服务，而不是整体崩溃。"
+    "当图表边界无法判定时，阅读器提供整页预览。图表渲染失败时保留已有正文和图注。"
   ));
 
   // ════════════════════════════════════════════════════════════════════════
@@ -294,15 +294,15 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
 
   content.push(h2("5.1  部署架构"));
   content.push(body(
-    "MedReader 采用 Docker Compose 部署方案，整个系统封装在一个 Docker 容器内运行。容器基于 node:20-alpine 镜像，内置 Bun 运行时和 tini 进程管理器。两个宿主机目录通过 volume 挂载到容器内：./data 挂载到 /app/data（存放 SQLite 数据库），./uploads 挂载到 /app/uploads（存放用户上传的 PDF 和 MinerU 提取的图表）。这种设计确保容器重建后数据仍然持久。"
+    "MedReader 采用 Docker Compose 部署方案，整个系统封装在一个 Docker 容器内运行。容器基于 node:22-alpine 镜像，内置 Bun 运行时和 tini 进程管理器。两个宿主机目录通过 volume 挂载到容器内：./data 挂载到 /app/data（存放 SQLite 数据库），./uploads 挂载到 /app/uploads（存放用户上传的 PDF 和 PDF.js 提取的图表）。这种设计确保容器重建后数据仍然持久。"
   ));
   content.push(body(
-    "容器对外暴露 3000 端口，通过宿主机的 3000 端口直接访问。如果需要 80/443 端口和 HTTPS，可以在前面加一层 Caddy 反向代理，自动签发 Let's Encrypt 证书。当前部署在阿里云 ECS（2 vCPU / 2 GiB / 40 GiB ESSD）上，公网 IP 为 47.253.133.131，通过 http://47.253.133.131:3000 直接访问。"
+    "容器对外暴露 3000 端口，通过宿主机的 3000 端口直接访问。如果需要 80/443 端口和 HTTPS，可以在前面加一层 Caddy 反向代理，自动签发 Let's Encrypt 证书。当前部署在阿里云 ECS（2 vCPU / 2 GiB / 40 GiB ESSD）上，公网 IP 为 medreader.example.com，通过 http://medreader.example.com:3000 直接访问。"
   ));
 
   content.push(h2("5.2  环境变量配置"));
   content.push(body(
-    "系统通过 .env.production 文件管理环境变量，docker-compose.yml 通过 env_file 字段加载。关键变量包括：DATABASE_URL（SQLite 数据库路径，默认 /app/data/custom.db）、UPLOADS_DIR（上传目录路径，默认 /app/uploads）、NEXTAUTH_SECRET（NextAuth 会话签名密钥，必须随机生成）、NEXTAUTH_URL（应用公网 URL，用于 cookie 和回调）、MINERU_API_TOKEN（MinerU Cloud API 令牌）、DEEPSEEK_API_KEY（DeepSeek API 密钥）等。"
+    "系统通过 .env.production 文件管理环境变量，docker-compose.yml 通过 env_file 字段加载。关键变量包括：DATABASE_URL（SQLite 数据库路径，默认 /app/data/custom.db）、UPLOADS_DIR（上传目录路径，默认 /app/uploads）、NEXTAUTH_SECRET（NextAuth 会话签名密钥，必须随机生成）、NEXTAUTH_URL（应用公网 URL，用于 cookie 和回调）、DEEPSEEK_API_KEY（DeepSeek API 密钥）等。"
   ));
   content.push(body(
     "为了方便首次部署，系统提供了 .env.production.example 模板，包含所有变量的说明和默认值。部署脚本 deploy.sh 会自动从模板生成 .env.production，随机生成 NEXTAUTH_SECRET，并根据服务器 IP 设置 NEXTAUTH_URL。用户只需要在部署后编辑 .env.production 填入正式的 API Key 即可。"
@@ -318,7 +318,7 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
 
   content.push(h2("5.4  数据持久化与备份"));
   content.push(body(
-    "MedReader 的数据全部存储在两个宿主机目录中：./data/custom.db 是 SQLite 数据库文件，包含所有用户账号、论文元数据、聊天历史、使用统计；./uploads/ 目录包含用户上传的 PDF 原文和 MinerU 提取的图像文件。这两个目录通过 Docker volume 挂载，容器删除后数据仍然存在。"
+    "MedReader 的数据全部存储在两个宿主机目录中：./data/custom.db 是 SQLite 数据库文件，包含所有用户账号、论文元数据、聊天历史、使用统计；./uploads/ 目录包含用户上传的 PDF 原文和 PDF.js 提取的图像文件。这两个目录通过 Docker volume 挂载，容器删除后数据仍然存在。"
   ));
   content.push(body(
     "备份策略非常简单：定期执行 tar -czf medreader-backup-YYYYMMDD.tar.gz data/ uploads/ .env.production 即可。恢复时把备份文件解压到对应位置，重启容器即可。对于数据量较大的部署，建议每天自动备份并上传到对象存储（如阿里云 OSS），保留最近 30 天的备份。"
@@ -361,7 +361,7 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
   ));
   content.push(h3("移动端适配"));
   content.push(body(
-    "针对手机和平板优化五面板布局，让临床医生、出差的研究者可以随时随地阅读文献。重点优化 PDF 渲染、思维导图缩放、Agent 对话的移动端体验。"
+    "针对手机和平板优化阅读工作台布局，让临床医生、出差的研究者可以随时随地阅读文献。重点优化 PDF 渲染、思维导图缩放、Agent 对话的移动端体验。"
   ));
 
   content.push(h2("6.2  中期计划（6-12 个月）"));
@@ -415,7 +415,7 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
     "MedReader 是一个真正意义上的「独立开发者项目」——从产品构想、前端界面到后端逻辑、AI 提示词工程，均由陈禹墨一人完成。这种独立开发模式有利有弊：好处是设计统一、决策迅速、不会有团队协作的沟通成本；坏处是无法在广度和深度上同时推进，每个模块都需要自己从零学起。"
   ));
   content.push(body(
-    "在具体开发过程中，陈禹墨采用了「快速原型 + 持续迭代」的策略：先用最简陋的方式跑通整个流程（PDF 上传 → MinerU 解析 → LLM 分析 → 前端展示），然后逐个模块打磨细节。例如，最早的段落导航只是简单列出 H1/H2/H3，后来发现 MinerU 层级不可靠才引入 LLM 结构分析；最早的六维度分析是串行调用，后来为了响应速度改为并行；最早的思维导图节点样式混乱，经过多轮用户反馈才调整为现在的统一矩形。这种「先粗糙后精细」的迭代方式，让项目在有限时间内达到了可用的状态。"
+    "在具体开发过程中，陈禹墨采用了「快速原型 + 持续迭代」的策略：先用最简陋的方式跑通整个流程（PDF 上传 → PDF.js 解析 → LLM 分析 → 前端展示），然后逐个模块打磨细节。例如，最早的段落导航只是简单列出 H1/H2/H3，后来发现 PDF.js 层级不可靠才引入 LLM 结构分析；最早的六维度分析是串行调用，后来为了响应速度改为并行；最早的思维导图节点样式混乱，经过多轮用户反馈才调整为现在的统一矩形。这种「先粗糙后精细」的迭代方式，让项目在有限时间内达到了可用的状态。"
   ));
 
   content.push(h2("7.4  致谢"));
@@ -436,7 +436,7 @@ module.exports.buildBody = function ({ h1, h2, h3, body, bullet, bulletKV, block
     "MedReader Agent 当前为闭源项目，所有权利归开发者陈禹墨所有。未经授权，不得将本项目用于商业用途。但开发者欢迎学术研究、教学使用等非商业场景的应用，并愿意为这类使用提供必要的支持。"
   ));
   content.push(body(
-    "项目当前处于持续迭代中，会根据用户反馈和技术发展不断优化。未来可能考虑部分模块开源（如 LLM 调用封装、PDF 解析逻辑），以回馈开源社区——本项目本身也受益于 Next.js、Prisma、MinerU、React Flow 等众多开源项目，没有它们就没有 MedReader。这种开源精神的传承，是科研工具生态健康发展的基础。"
+    "项目当前处于持续迭代中，会根据用户反馈和技术发展不断优化。未来可能考虑部分模块开源（如 LLM 调用封装、PDF 解析逻辑），以回馈开源社区——本项目本身也受益于 Next.js、Prisma、PDF.js、React Flow 等众多开源项目，没有它们就没有 MedReader。这种开源精神的传承，是科研工具生态健康发展的基础。"
   ));
 
   content.push(h2("7.7  持续迭代声明"));

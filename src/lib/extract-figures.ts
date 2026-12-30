@@ -1,47 +1,7 @@
-/**
- * Figure extraction — runs once after MinerU parse completes.
- *
- * Walks the MinerU content_list.json (blocks) and pulls out every "main"
- * figure caption, then pairs each caption with the nearest image/chart
- * block so we can show the actual image.
- *
- * ⚠️ Caption-anchored strategy (the OLD image-block-anchored strategy failed
- *    because MinerU vlm mode does NOT populate chart_caption on image blocks
- *    — captions are emitted as SEPARATE text blocks immediately after the
- *    image/chart blocks they describe).
- *
- * Algorithm:
- *   1. Walk all blocks looking for text blocks whose content starts with
- *      "Figure N" / "Fig. N" (excluding supplementary / Extended Data).
- *   2. Skip TOC-like entries (caption shorter than 30 chars, or containing
- *      URLs — these are paper-front-matter "Figure 1: Neutrophils alone:
- *      https://infection-atlas.org/..." index entries, not real captions).
- *   3. For each surviving caption, look BACKWARDS up to 5 blocks for the
- *      nearest image/chart block. If found, pair them. If a backward walk
- *      hits another caption or an H1 heading, stop (the caption likely has
- *      no associated image — keep the caption-only record).
- *   4. If no image found backward, look FORWARD up to 2 blocks as a
- *      fallback (some papers put caption above the figure).
- *   5. Even if no image block is found, the caption-only record is kept —
- *      Call A can still analyse the figure from caption + citing sentences.
- *
- * For each main figure, writes one row to the Figure table:
- *   { label, caption, imagePath, pageIndex, order, panelCount }
- *
- * label is normalised to "Figure N" form (e.g. "Fig. 3" → "Figure 3").
- *
- * This is a pure-code step — no LLM calls. The LLM enrichment happens later
- * in /api/figures (Call A: question / method / role / isLinchpin / chainIndex).
- *
- * Public entry point: extractAndStoreFigures(paperId)
- *   - Reads Paper.blocksJson from DB
- *   - Filters main-figure blocks
- *   - Deletes any existing Figure rows for this paper (idempotent re-runs)
- *   - Inserts one Figure row per main figure
- */
-
+/** Build primary figure cards from local crops and previously stored blocks. */
+import { basename, join } from "node:path";
 import { db } from "@/lib/db";
-import type { MinerUBlock } from "@/lib/mineru";
+import type { PaperBlock } from "@/lib/paper-structure";
 
 export type ExtractedFigure = {
   label: string; // "Figure 3"
@@ -62,7 +22,7 @@ export type ExtractedFigure = {
  * Note: this is anchored to the start (^\s*) — we don't want to pick up
  * in-text references like "...as shown in Figure 3, the cells...".
  */
-const MAIN_FIGURE_RE = /^\s*(?!.*(?:Supplementary|Extended\s+Data|\bS\d))(?:Fig(?:ure|\.)?)\s*(\d+)/i;
+const MAIN_FIGURE_RE = /^\s*(?:Fig(?:ure)?\.?|图)\s*(\d+)/i;
 
 /**
  * Normalise a label like "Fig. 3" / "Figure 3A" / "Fig 3" → "Figure 3".
@@ -85,6 +45,11 @@ export function normaliseFigureLabel(rawCaption: string): string | null {
  */
 export function countPanels(caption: string): number {
   if (!caption) return 0;
+  // Some journals use "a, ..." at the start of each panel description.
+  const labels=new Set(Array.from(caption.matchAll(/(?:^|[.!?]\s+)([a-z]),\s+/gi),m=>m[1].toLowerCase()));
+  let consecutive=0;
+  while (labels.has(String.fromCharCode(97+consecutive))) consecutive++;
+  if (consecutive>=2) return consecutive;
   // Strategy 1: explicit "(a) ... (b) ... (c)" enumeration
   const paren = caption.match(/\(\s*([a-z])\s*\)/gi);
   if (paren && paren.length >= 2) {
@@ -116,12 +81,12 @@ export function countPanels(caption: string): number {
 }
 
 /**
- * Pull all main-figure captions out of the MinerU blocks array and pair each
+ * Pull all main-figure captions out of the stored blocks array and pair each
  * one with the nearest image/chart block (or group of blocks).
  *
  * Pure function — no DB. Returns the figures in document order.
  *
- * ⚠️ MINERU REALITY — figures come in THREE shapes:
+ * ⚠️ LEGACY BLOCKS — figures come in THREE shapes:
  *
  *   Shape 1 — ONE chart/image block holds the WHOLE figure (multi-panel composite).
  *     The block's chart_caption / image_caption field has the full caption.
@@ -129,7 +94,7 @@ export function countPanels(caption: string): number {
  *
  *   Shape 2 — N adjacent image/chart blocks (each is one panel) share ONE caption
  *     that's attached to the LAST block's caption field (or to a separate text
- *     block right after the last image). MinerU splits the figure visually but
+ *     block right after the last image). the old parser splits the figure visually but
  *     the caption refers to all panels together. We MUST merge these into ONE
  *     figure row, otherwise we'd show N broken half-figures.
  *
@@ -153,22 +118,50 @@ export function countPanels(caption: string): number {
  *      img_path so we at least show something.
  *   5. caption-only records (no paired image) are still kept.
  *
- * Both `chart_caption` and `image_caption` are ARRAYS of strings in MinerU vlm
+ * Both `chart_caption` and `image_caption` are ARRAYS of strings in legacy
  * output — the real caption is the array item that starts with "Figure N",
  * earlier items are panel labels (A, B, G, ...).
  */
 export function extractFiguresFromBlocks(
-  blocks: MinerUBlock[],
+  blocks: PaperBlock[],
   imagesDir: string | null
 ): ExtractedFigure[] {
+  // Local crops carry the exact caption, even for multiple figures on one page.
+  // Older libraries can instead have separate image, panel and caption blocks.
+  if (blocks.some(b => b.image_kind)) {
+    const main = new Map<string, ExtractedFigure>();
+    for (const b of blocks) {
+      const caption = b.image_caption?.[0];
+      if (!b.image_kind || !caption) continue;
+      const label = normaliseFigureLabel(caption);
+      if (!label) continue;
+      const existing=main.get(label);
+      if (existing) {
+        // An image may carry only "See next page for caption".
+        if (/see (?:the )?next page for caption/i.test(existing.caption) && caption.length>existing.caption.length) {
+          existing.caption=caption;
+          existing.panelCount=countPanels(caption);
+        }
+        continue;
+      }
+      main.set(label, {
+        label, caption, pageIndex: (b.page_idx ?? 0) + 1,
+        imagePath: imagesDir && b.img_path ? join(imagesDir, basename(b.img_path)) : null,
+        panelCount: countPanels(caption), order: main.size,
+      });
+    }
+    return [...main.values()].sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }))
+      .map((f, order) => ({ ...f, order }));
+  }
+
   // Intermediate map keyed by label — lets us dedup across candidates.
-  const byLabel = new Map<string, ExtractedFigure & { _imgBlock?: MinerUBlock | null }>();
+  const byLabel = new Map<string, ExtractedFigure & { _imgBlock?: PaperBlock | null }>();
   let order = 0;
 
   const upsert = (
     label: string,
     caption: string,
-    imgBlock: MinerUBlock | null,
+    imgBlock: PaperBlock | null,
     pageIndex: number
   ) => {
     const existing = byLabel.get(label);
@@ -201,7 +194,7 @@ export function extractFiguresFromBlocks(
   /**
    * Walk FORWARD from a caption's start block, merging subsequent text
    * blocks into the caption until we hit a stop condition. This fixes the
-   * "only title is captured" issue where MinerU emits the figure caption
+   * "only title is captured" issue where the old parser emits the figure caption
    * across multiple text blocks:
    *   Block N:   "Figure 1. Short title here"
    *   Block N+1: "Detailed experimental description spanning many lines..."
@@ -289,8 +282,8 @@ export function extractFiguresFromBlocks(
    * that matches the caption (we'll use that block's img_path).
    */
   const extractCaptionFromBlock = (
-    b: MinerUBlock
-  ): { caption: string; block: MinerUBlock } | null => {
+    b: PaperBlock
+  ): { caption: string; block: PaperBlock } | null => {
     const captionArrays: string[][] = [];
     if (Array.isArray(b.chart_caption) && b.chart_caption.length > 0) {
       captionArrays.push(b.chart_caption);
@@ -325,14 +318,14 @@ export function extractFiguresFromBlocks(
   // page change breaks the run.
   // ────────────────────────────────────────────────────────────────────────
   type FigureCandidate = {
-    blocks: MinerUBlock[]; // 1+ consecutive image/chart blocks (same page)
+    blocks: PaperBlock[]; // 1+ consecutive image/chart blocks (same page)
     pageIndex: number; // 1-indexed
     startIdx: number; // first block idx in `blocks`
     endIdx: number; // last block idx in `blocks`
   };
 
   const candidates: FigureCandidate[] = [];
-  let curRun: MinerUBlock[] = [];
+  let curRun: PaperBlock[] = [];
   let curRunPage: number | null = null;
   let curRunStart = -1;
 
@@ -379,7 +372,7 @@ export function extractFiguresFromBlocks(
         flushRun();
       } else {
         // Otherwise it's a panel label / axis label / short description /
-        // footnote — all of these are INTRA-figure noise that MinerU
+        // footnote — all of these are INTRA-figure noise that the old parser
         // sometimes emits between image blocks of the SAME figure.
         //
         // Critical: do NOT flush. This is what was causing "拆分小图"
@@ -401,7 +394,7 @@ export function extractFiguresFromBlocks(
   // image block. Emit one ExtractedFigure per candidate.
   //
   // IMPORTANT: when a candidate has multiple image blocks (multi-panel
-  // figure that MinerU split into pieces), we pick the LARGEST image block
+  // figure that the old parser split into pieces), we pick the LARGEST image block
   // by bbox area — this is almost always the "full figure" view (the first
   // panel typically contains the composite image). Picking the block that
   // holds the caption (usually the LAST block) would show only the last
@@ -409,7 +402,7 @@ export function extractFiguresFromBlocks(
   // ────────────────────────────────────────────────────────────────────────
 
   // Helper: estimate image block area from bbox (returns 0 if no bbox).
-  const blockArea = (b: MinerUBlock): number => {
+  const blockArea = (b: PaperBlock): number => {
     if (!b.bbox || b.bbox.length !== 4) return 0;
     const [x1, y1, x2, y2] = b.bbox;
     return Math.abs((x2 - x1) * (y2 - y1));
@@ -419,7 +412,7 @@ export function extractFiguresFromBlocks(
   // LARGEST by bbox area (this is the composite / full-figure image);
   // require img_path to be present; fall back to the first block with
   // img_path if no block has a bbox.
-  const pickBestImageBlock = (cand: { blocks: MinerUBlock[] }): MinerUBlock | null => {
+  const pickBestImageBlock = (cand: { blocks: PaperBlock[] }): PaperBlock | null => {
     if (cand.blocks.length === 0) return null;
     // Only consider blocks that actually have an img_path — otherwise
     // we'd point at a block whose image file doesn't exist.
@@ -441,7 +434,7 @@ export function extractFiguresFromBlocks(
   for (const cand of candidates) {
     // 2a: try caption from the LAST block (most common — caption attaches
     // to the last panel of a multi-panel figure).
-    let bestMatch: { caption: string; block: MinerUBlock; blockIdx: number } | null = null;
+    let bestMatch: { caption: string; block: PaperBlock; blockIdx: number } | null = null;
 
     // Search from last block backwards — usually the caption is on the last
     // panel, but fall back to earlier blocks if the last one has no caption.
@@ -459,7 +452,7 @@ export function extractFiguresFromBlocks(
       // block (which might be just one panel).
       const displayBlock = pickBestImageBlock(cand) || bestMatch.block;
       // Walk forward from the caption's text block to merge any continuation
-      // text blocks (MinerU often splits a caption's body across blocks).
+      // text blocks (the old parser often splits a caption's body across blocks).
       const startPage = bestMatch.block.page_idx ?? cand.pageIndex - 1;
       const mergedCaption = extendCaptionForward(bestMatch.blockIdx, bestMatch.caption, startPage);
       upsert(label, mergedCaption, displayBlock, cand.pageIndex);
@@ -470,7 +463,7 @@ export function extractFiguresFromBlocks(
     // candidate. If a text block starts with "Figure N", use it as the
     // caption and pair with the LARGEST image block of this candidate.
     // Then walk FORWARD from there, merging subsequent text blocks into
-    // the caption (fixes the "only title captured" issue — MinerU often
+    // the caption (fixes the "only title captured" issue — the old parser often
     // splits a caption's body across multiple text blocks).
     const largestBlock = pickBestImageBlock(cand);
     if (!largestBlock) {
@@ -524,7 +517,7 @@ export function extractFiguresFromBlocks(
     if (existing && existing.caption.length >= mergedCap.length) continue;
 
     // Look BACKWARD (up to 5 blocks) for the nearest image/chart block.
-    let imgBlock: MinerUBlock | null = null;
+    let imgBlock: PaperBlock | null = null;
     for (let j = i - 1; j >= Math.max(0, i - 5); j--) {
       const nb = blocks[j];
       if (nb.type === "image" || nb.type === "chart") {
@@ -601,15 +594,15 @@ export function extractFiguresFromBlocks(
  *
  * Optional `blocks` and `imagesDir` parameters let the caller pass in
  * freshly-parsed data (e.g. from the upload route, which just received
- * them from MinerU and hasn't persisted them yet). If omitted, the
+ * them from the old parser and hasn't persisted them yet). If omitted, the
  * function falls back to reading them from the DB.
  */
 export async function extractAndStoreFigures(
   paperId: string,
-  preloadedBlocks?: MinerUBlock[],
+  preloadedBlocks?: PaperBlock[],
   preloadedImagesDir?: string | null
 ): Promise<number> {
-  let blocks: MinerUBlock[] = preloadedBlocks ?? [];
+  let blocks: PaperBlock[] = preloadedBlocks ?? [];
   let imagesDir: string | null = preloadedImagesDir ?? null;
 
   // Fall back to DB read if caller didn't pre-load
@@ -622,7 +615,7 @@ export async function extractAndStoreFigures(
 
     try {
       const parsed = JSON.parse(paper.blocksJson);
-      if (Array.isArray(parsed)) blocks = parsed as MinerUBlock[];
+      if (Array.isArray(parsed)) blocks = parsed as PaperBlock[];
     } catch {
       return 0;
     }
